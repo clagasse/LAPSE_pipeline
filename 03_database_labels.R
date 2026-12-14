@@ -1,325 +1,191 @@
 ################################################################################
-# Title: Simplified Paragraph Label Table
-# Authors: Joe Enns, Cory Lagasse, Max Elinson
-# Date Created: 2025-08-07
-# Last Modified: 2025-10-09
-# Purpose / Description:
-#   Processes legislative paragraphs from SQLite, matches keywords across categories
-#   from both paragraph and heading text, assigns scope and label values, and builds
-#   a labeled table with deduplicated entries.
-# Dependencies: DBI, RSQLite, data.table, here, stringr, quanteda, beepr
-# Execution: Run in RStudio or via Rscript; ensure working directory is project root
-# Inputs: 
-#   - SQLite database: "output/legislation.db"
-#   - CSV files in "data/" directory:
-#     * clause_type_keywords.csv
-#     * iucn_l2_keywords.csv
-#     * salmon_scope_keywords.csv
-#     * governance_keywords.csv
-#     * management_domain_threat_table.csv
-# Outputs:
-#   - Updates SQLite database with paragraph_label_table and keyword lookup tables
+# Title: Paragraph Label Table (Vectorized Word-Boundary & Exclusion Matching)
+# Purpose:
+#   Matches validated tidy keywords independently across Management Domain /
+#   IUCN-CMP, Salmon Scope, and Clause Type axes on both Paragraph and Heading
+#   text, respecting word boundaries and exclusion patterns.
 ################################################################################
 
-## Load Libraries ----
 library(here)
 library(data.table)
 library(RSQLite)
+library(DBI)
+library(stringi)
 library(stringr)
-library(quanteda)
-library(beepr)
 
-## Connect to SQLite and Load Paragraphs ----
-db_path <- file.path(here("output"), "legislation.db")
-conn <- dbConnect(SQLite(), dbname = db_path)
-paragraph_table <- as.data.table(dbReadTable(conn, "LegislationParagraphs"))
+if (!exists("init_pipeline_root", mode = "function")) {
+  utils_candidates <- c("R/utils.R", "LAPSE_pipeline/R/utils.R")
+  utils_path <- utils_candidates[file.exists(utils_candidates)][1]
+  if (is.na(utils_path)) stop("Cannot locate R/utils.R")
+  source(utils_path)
+}
+init_pipeline_root()
 
-## Load Keyword Tables ----
-clause_type_keywords <- fread(here("data", "clause_type_keywords.csv"), colClasses = "character")
-iucn_l2_keywords <- fread(here("data", "iucn_l2_keywords.csv"), colClasses = "character")
-salmon_scope_keywords <- fread(here("data", "salmon_scope_keywords.csv"), colClasses = "character")
-governance_keywords <- fread(here("data", "governance_keywords.csv"), colClasses = "character")
-management_domain_threat_table <- fread(here("data", "management_domain_threat_table.csv"), colClasses = "character")
+source(here("R", "validate_keywords.R"))
 
-## Normalize keyword tables to match text cleaning ----
-# Apply consistent normalization: lowercase and collapse whitespace
-# This ensures keywords will match the cleaned paragraph text
-# IMPORTANT: Only normalize 'keyword' columns, NOT label_value columns
-# (e.g., iucn_l2, management_domain, clause_type should keep original case)
-cat("Normalizing keyword tables...\n")
-
-# Normalize keywords only - keep label values in original case
-iucn_l2_keywords[, keyword := tolower(str_squish(keyword))]
-# Do NOT normalize: iucn_l2 (keep original case for queries)
-
-governance_keywords[, keyword := tolower(str_squish(keyword))]
-# Do NOT normalize: management_domain (keep original case for queries)
-
-salmon_scope_keywords[, keyword := tolower(str_squish(keyword))]
-
-clause_type_keywords[, keyword := tolower(str_squish(keyword))]
-# Do NOT normalize: clause_type (keep original case for queries)
-
-# For lookup table: trim whitespace but keep case
-management_domain_threat_table[, iucn_l2 := str_squish(iucn_l2)]
-management_domain_threat_table[, management_domain := str_squish(management_domain)]
-
-cat("✓ Keyword normalization complete\n")
-
-## Save Normalized Keyword Tables to SQLite ----
-# Save after normalization so database contains consistent data
-cat("Saving keyword tables to SQLite...\n")
-
-dbWriteTable(conn, "clause_type_keywords", clause_type_keywords, overwrite = TRUE)
-dbWriteTable(conn, "iucn_l2_keywords", iucn_l2_keywords, overwrite = TRUE)
-dbWriteTable(conn, "salmon_scope_keywords", salmon_scope_keywords, overwrite = TRUE)
-dbWriteTable(conn, "governance_keywords", governance_keywords, overwrite = TRUE)
-dbWriteTable(conn, "management_domain_threat_table", management_domain_threat_table, overwrite = TRUE)
-
-cat("✓ Keyword tables saved to database\n")
-
-## Sort keywords by length for optimal token compounding ----
-# Longer phrases should be compounded first to prevent shorter phrases
-# from consuming parts of longer ones (e.g., "water quality" before "water")
-iucn_l2_keywords <- iucn_l2_keywords[order(-nchar(keyword))]
-governance_keywords <- governance_keywords[order(-nchar(keyword))]
-salmon_scope_keywords <- salmon_scope_keywords[order(-nchar(keyword))]
-clause_type_keywords <- clause_type_keywords[order(-nchar(keyword))]
-
-
-## Matching Function (Vectorized for Performance) ----
-match_keywords <- function(tokens, paragraph_id, keyword_list, label_type, value_column = NULL) {
-  # Convert underscores to spaces in tokens for matching
-  cleaned_tokens <- gsub("_", " ", tokens)
-  
-  # Vectorized keyword matching - check which keywords are in the token list
-  matched <- keyword_list$keyword %in% cleaned_tokens
-  
-  if (sum(matched) == 0) {
-    return(data.table())
-  }
-  
-  matched_keywords <- keyword_list[matched]
-  
-  if (!is.null(value_column) && value_column %in% names(matched_keywords)) {
-    label_values <- matched_keywords[[value_column]]
-  } else {
-    label_values <- rep(NA_character_, nrow(matched_keywords))
-  }
-  
-  return(data.table(
-    paragraph_id = paragraph_id,
-    label_type = label_type,
-    keyword = matched_keywords$keyword,
-    label_value = label_values
-  ))
+#' Escape regex metacharacters in literal keyword strings
+escape_regex <- function(x) {
+  stri_replace_all_regex(x, "([\\.\\+\\*\\?\\^\\$\\(\\)\\[\\]\\{\\}\\|\\\\])", "\\\\$1")
 }
 
-## Tokenize and Match Paragraph Text ----
-cat("\nProcessing paragraph text...\n")
+#' Vectorized word-boundary matching with optional exclusion pattern
+match_keyword_table <- function(text_vec, ids, kw_dt, label_type_val, value_col,
+                                match_source_val) {
+  if (nrow(kw_dt) == 0 || length(text_vec) == 0) return(data.table())
 
-cleaned_paragraphs <- str_squish(tolower(str_replace_all(paragraph_table$Paragraph, "[[:punct:]]", " ")))
-corpus_obj <- corpus(data.frame(text = cleaned_paragraphs))
-tokens_obj <- tokens(corpus_obj, remove_punct = TRUE)
+  # Normalize punctuation to spaces so multi-word phrases and hyphenated terms match cleanly
+  clean_vec <- str_squish(tolower(stri_replace_all_regex(fifelse(is.na(text_vec), "", text_vec), "[[:punct:]]+", " ")))
+  non_empty <- which(nzchar(clean_vec))
+  if (length(non_empty) == 0) return(data.table())
 
-# Compound multi-word phrases in order of decreasing length
-# Keywords are already normalized, no need for tolower()
-tokens_obj <- tokens_compound(tokens_obj, pattern = phrase(iucn_l2_keywords$keyword))
-tokens_obj <- tokens_compound(tokens_obj, pattern = phrase(governance_keywords$keyword))
-tokens_obj <- tokens_compound(tokens_obj, pattern = phrase(salmon_scope_keywords$keyword))
-tokens_obj <- tokens_compound(tokens_obj, pattern = phrase(clause_type_keywords$keyword))
+  clean_sub <- clean_vec[non_empty]
+  ids_sub <- ids[non_empty]
 
-token_list <- lapply(as.list(tokens_obj), as.character)
-
-
-cat("Matching keywords to paragraphs...\n")
-
-# Process in batches for better progress tracking
-batch_size <- 1000
-n_paragraphs <- length(paragraph_table$paragraph_id)
-n_batches <- ceiling(n_paragraphs / batch_size)
-
-paragraph_label_list <- list()
-
-for (batch in 1:n_batches) {
-  start_idx <- (batch - 1) * batch_size + 1
-  end_idx <- min(batch * batch_size, n_paragraphs)
-  
-  batch_results <- mapply(function(tokens, pid) {
-    rbindlist(list(
-      match_keywords(tokens, pid, iucn_l2_keywords, "IUCN", "iucn_l2"),
-      match_keywords(tokens, pid, governance_keywords, "Management Domain", "management_domain"),
-      match_keywords(tokens, pid, salmon_scope_keywords, "Salmon Scope", NULL),
-      match_keywords(tokens, pid, clause_type_keywords, "Clause Type", "clause_type")
-    ), fill = TRUE)
-  }, token_list[start_idx:end_idx], paragraph_table$paragraph_id[start_idx:end_idx], SIMPLIFY = FALSE)
-  
-  paragraph_label_list[[batch]] <- rbindlist(batch_results)
-  
-  if (batch %% 10 == 0 || batch == n_batches) {
-    cat(sprintf("  Processed %d/%d paragraphs (%.1f%%)\n", end_idx, n_paragraphs, 100 * end_idx / n_paragraphs))
+  # Precompute stripped text per unique exclude_pattern
+  excl_vals <- unique(kw_dt$exclude_pattern[nzchar(kw_dt$exclude_pattern)])
+  stripped_cache <- list()
+  for (ep in excl_vals) {
+    stripped_cache[[ep]] <- str_squish(stri_replace_all_regex(clean_sub, paste0("(?i)", ep), " "))
   }
-}
 
-paragraph_label_table <- rbindlist(paragraph_label_list)
-
-
-cat("✓ Paragraph text matching complete\n")
-
-## Tokenize and Match Heading Text ----
-cat("Processing heading text...\n")
-
-cleaned_headings <- str_squish(tolower(str_replace_all(paragraph_table$Heading, "[[:punct:]]", " ")))
-heading_corpus <- corpus(data.frame(text = cleaned_headings))
-heading_tokens <- tokens(heading_corpus, remove_punct = TRUE)
-
-# Compound multi-word phrases in order of decreasing length
-heading_tokens <- tokens_compound(heading_tokens, pattern = phrase(iucn_l2_keywords$keyword))
-heading_tokens <- tokens_compound(heading_tokens, pattern = phrase(governance_keywords$keyword))
-heading_tokens <- tokens_compound(heading_tokens, pattern = phrase(salmon_scope_keywords$keyword))
-heading_tokens <- tokens_compound(heading_tokens, pattern = phrase(clause_type_keywords$keyword))
-
-heading_token_list <- lapply(as.list(heading_tokens), as.character)
-
-
-cat("Matching keywords to headings...\n")
-
-# Process in batches for better progress tracking
-heading_label_list <- list()
-
-for (batch in 1:n_batches) {
-  start_idx <- (batch - 1) * batch_size + 1
-  end_idx <- min(batch * batch_size, n_paragraphs)
-  
-  batch_results <- mapply(function(tokens, pid) {
-    rbindlist(list(
-      match_keywords(tokens, pid, iucn_l2_keywords, "IUCN", "iucn_l2"),
-      match_keywords(tokens, pid, governance_keywords, "Management Domain", "management_domain"),
-      match_keywords(tokens, pid, salmon_scope_keywords, "Salmon Scope", NULL),
-      match_keywords(tokens, pid, clause_type_keywords, "Clause Type", "clause_type")
-    ), fill = TRUE)
-  }, heading_token_list[start_idx:end_idx], paragraph_table$paragraph_id[start_idx:end_idx], SIMPLIFY = FALSE)
-  
-  heading_label_list[[batch]] <- rbindlist(batch_results)
-  
-  if (batch %% 10 == 0 || batch == n_batches) {
-    cat(sprintf("  Processed %d/%d headings (%.1f%%)\n", end_idx, n_paragraphs, 100 * end_idx / n_paragraphs))
+  hits <- vector("list", nrow(kw_dt))
+  for (i in seq_len(nrow(kw_dt))) {
+    kw <- kw_dt$keyword[i]
+    ep <- kw_dt$exclude_pattern[i]
+    haystack <- if (nzchar(ep)) stripped_cache[[ep]] else clean_sub
+    pat <- paste0("(?i)(?<![[:alnum:]_])", escape_regex(kw), "(?![[:alnum:]_])")
+    idx <- which(stri_detect_regex(haystack, pat))
+    if (length(idx) > 0) {
+      hits[[i]] <- data.table(
+        paragraph_id = ids_sub[idx],
+        label_type = label_type_val,
+        keyword = kw,
+        label_value = if (!is.null(value_col)) rep(kw_dt[[value_col]][i], length(idx)) else NA_character_,
+        scope = if ("scope" %in% names(kw_dt)) rep(kw_dt$scope[i], length(idx)) else NA_character_,
+        activity_l1 = if ("activity_l1" %in% names(kw_dt)) rep(kw_dt$activity_l1[i], length(idx)) else NA_character_,
+        activity_l2 = if ("activity_l2" %in% names(kw_dt)) rep(kw_dt$activity_l2[i], length(idx)) else NA_character_,
+        h_category = if ("h_category" %in% names(kw_dt)) rep(kw_dt$h_category[i], length(idx)) else NA_character_,
+        match_source = match_source_val
+      )
+    }
   }
+
+  out <- rbindlist(Filter(Negate(is.null), hits), fill = TRUE)
+  if (nrow(out) == 0) return(data.table())
+  out
 }
 
-heading_label_table <- rbindlist(heading_label_list)
+run_database_labels <- function() {
+  db_path <- here("output", "legislation.db")
+  if (!file.exists(db_path)) stop("Database not found at: ", db_path)
 
+  kw <- load_and_validate_keywords()
+  sync_legacy_keyword_csvs(kw)
 
-cat("✓ Heading text matching complete\n")
+  conn <- dbConnect(SQLite(), dbname = db_path)
+  on.exit(dbDisconnect(conn), add = TRUE)
 
-## Assign Scope to Both Tables ----
-cat("\nAssigning scope values...\n")
+  paragraph_table <- as.data.table(dbReadTable(conn, "LegislationParagraphs"))
+  cat(sprintf("Matching keywords across %d paragraphs...\n", nrow(paragraph_table)))
 
-# Create lookup tables for scope assignment
-iucn_scope_lookup <- merge(
-  iucn_l2_keywords[, .(keyword, iucn_l2)],
-  management_domain_threat_table[, .(iucn_l2, scope)],
-  by = "iucn_l2",
-  all.x = TRUE
-)
-gov_scope_lookup <- governance_keywords[, .(keyword, scope)]
-salmon_scope_lookup <- salmon_scope_keywords[, .(keyword, scope)]
-
-# Assign scope to both paragraph and heading label tables
-for (tbl in list(paragraph_label_table, heading_label_table)) {
-  tbl[, scope := NA_character_]
-  tbl[label_type == "IUCN", scope := iucn_scope_lookup[.SD, on = "keyword"]$scope]
-  tbl[label_type == "Management Domain", scope := gov_scope_lookup[.SD, on = "keyword"]$scope]
-  tbl[label_type == "Salmon Scope", scope := salmon_scope_lookup[.SD, on = "keyword"]$scope]
-}
-
-cat("✓ Scope assignment complete\n")
-
-## Duplicate IUCN Rows to Management Domain ----
-# This creates Management Domain labels from IUCN threats based on the 
-# management_domain_threat_table mapping. This allows IUCN threats to be 
-# queried through their corresponding management domains.
-cat("\nCreating Management Domain labels from IUCN threats...\n")
-
-duplicate_iucn <- function(label_table) {
-  iucn_rows <- label_table[label_type == "IUCN" & !is.na(label_value)]
-  iucn_with_domain <- merge(
-    iucn_rows,
-    management_domain_threat_table[, .(iucn_l2, management_domain)],
-    by.x = "label_value", by.y = "iucn_l2",
+  # Enrich domain keywords with activity_l1 from taxonomy
+  dom_enriched <- merge(
+    kw$domain_keywords,
+    unique(kw$taxonomy[, .(activity_l2, management_domain, activity_l1)]),
+    by = c("activity_l2", "management_domain"),
     all.x = TRUE
   )
-  iucn_with_domain <- iucn_with_domain[!is.na(management_domain)]
-  duplicated_rows <- iucn_with_domain[, .(
-    paragraph_id,
-    label_type = "Management Domain",
-    keyword,
-    label_value = management_domain,
-    scope,
-    label_id = NA_integer_
-  )]
-  return(duplicated_rows)
+
+  iucn_kw <- dom_enriched[keyword_list == "iucn_l2"]
+  gov_kw <- dom_enriched[keyword_list == "governance"]
+  salmon_kw <- dom_enriched[keyword_list == "salmon_scope"]
+  clause_kw <- kw$clause_intent_keywords[source_group == "clause_type"]
+
+  # Match Paragraph text and Heading text independently across all axes
+  p_matches <- rbindlist(list(
+    match_keyword_table(paragraph_table$Paragraph, paragraph_table$paragraph_id, iucn_kw, "IUCN", "activity_l2", "paragraph"),
+    match_keyword_table(paragraph_table$Paragraph, paragraph_table$paragraph_id, gov_kw, "Management Domain", "management_domain", "paragraph"),
+    match_keyword_table(paragraph_table$Paragraph, paragraph_table$paragraph_id, salmon_kw, "Salmon Scope", NULL, "paragraph"),
+    match_keyword_table(paragraph_table$Paragraph, paragraph_table$paragraph_id, clause_kw, "Clause Type", "category", "paragraph")
+  ), fill = TRUE)
+
+  # Match Heading text only for unique headings (or per row)
+  h_matches <- rbindlist(list(
+    match_keyword_table(paragraph_table$Heading, paragraph_table$paragraph_id, iucn_kw, "IUCN", "activity_l2", "heading"),
+    match_keyword_table(paragraph_table$Heading, paragraph_table$paragraph_id, gov_kw, "Management Domain", "management_domain", "heading"),
+    match_keyword_table(paragraph_table$Heading, paragraph_table$paragraph_id, salmon_kw, "Salmon Scope", NULL, "heading"),
+    match_keyword_table(paragraph_table$Heading, paragraph_table$paragraph_id, clause_kw, "Clause Type", "category", "heading")
+  ), fill = TRUE)
+
+  all_matches <- rbindlist(list(p_matches, h_matches), fill = TRUE)
+
+  # Map IUCN matches -> Management Domain rows via taxonomy
+  iucn_rows <- all_matches[label_type == "IUCN" & !is.na(label_value)]
+  if (nrow(iucn_rows) > 0) {
+    tax_map <- unique(kw$taxonomy[, .(activity_l2, management_domain)])
+    iucn_to_md <- merge(
+      iucn_rows,
+      tax_map,
+      by.x = "label_value", by.y = "activity_l2",
+      all.x = TRUE
+    )
+    if (any(is.na(iucn_to_md$management_domain))) {
+      stop("Unmapped IUCN activity_l2 values encountered during Management Domain rollup.")
+    }
+    md_from_iucn <- iucn_to_md[, .(
+      paragraph_id,
+      label_type = "Management Domain",
+      keyword,
+      label_value = management_domain,
+      scope,
+      activity_l1,
+      activity_l2 = label_value,
+      h_category,
+      match_source
+    )]
+    all_matches <- rbindlist(list(all_matches, md_from_iucn), fill = TRUE)
+  }
+
+  # Normalize empty strings to NA
+  for (col in c("label_value", "scope", "activity_l1", "activity_l2", "h_category")) {
+    all_matches[get(col) == "", (col) := NA_character_]
+  }
+
+  # Deduplicate preferring paragraph match over heading match when identical
+  all_matches[, src_rank := fifelse(match_source == "paragraph", 1L, 2L)]
+  setorder(all_matches, paragraph_id, label_type, keyword, label_value, src_rank)
+  paragraph_label_table <- unique(all_matches, by = c("paragraph_id", "label_type", "keyword", "label_value"))
+  paragraph_label_table[, src_rank := NULL]
+  paragraph_label_table[, label_id := .I]
+
+  setcolorder(paragraph_label_table, c(
+    "paragraph_id", "label_type", "keyword", "label_value", "scope",
+    "activity_l1", "activity_l2", "h_category", "match_source", "label_id"
+  ))
+
+  # Save tidy and legacy keyword tables + paragraph_label_table
+  dbWriteTable(conn, "taxonomy", kw$taxonomy, overwrite = TRUE)
+  dbWriteTable(conn, "domain_keywords", kw$domain_keywords, overwrite = TRUE)
+  dbWriteTable(conn, "clause_intent_keywords", kw$clause_intent_keywords, overwrite = TRUE)
+
+  dbWriteTable(conn, "clause_type_keywords", fread(here("data", "clause_type_keywords.csv"), colClasses = "character"), overwrite = TRUE)
+  dbWriteTable(conn, "iucn_l2_keywords", fread(here("data", "iucn_l2_keywords.csv"), colClasses = "character"), overwrite = TRUE)
+  dbWriteTable(conn, "salmon_scope_keywords", fread(here("data", "salmon_scope_keywords.csv"), colClasses = "character"), overwrite = TRUE)
+  dbWriteTable(conn, "governance_keywords", fread(here("data", "governance_keywords.csv"), colClasses = "character"), overwrite = TRUE)
+  dbWriteTable(conn, "management_domain_threat_table", fread(here("data", "management_domain_threat_table.csv"), colClasses = "character"), overwrite = TRUE)
+
+  dbWriteTable(conn, "paragraph_label_table", paragraph_label_table, overwrite = TRUE)
+  dbExecute(conn, "CREATE INDEX IF NOT EXISTS idx_lbl_type_val ON paragraph_label_table (label_type, label_value)")
+  dbExecute(conn, "CREATE INDEX IF NOT EXISTS idx_lbl_para_id ON paragraph_label_table (paragraph_id)")
+
+  cat(sprintf("Saved %d labels across %d unique paragraphs.\n",
+              nrow(paragraph_label_table), uniqueN(paragraph_label_table$paragraph_id)))
+  print(paragraph_label_table[, .N, by = label_type][order(-N)])
+
+  invisible(paragraph_label_table)
 }
 
-paragraph_label_table <- rbind(paragraph_label_table, duplicate_iucn(paragraph_label_table), fill = TRUE)
-heading_label_table <- rbind(heading_label_table, duplicate_iucn(heading_label_table), fill = TRUE)
-
-cat("✓ IUCN duplication complete\n")
-
-## Combine and Finalize ----
-cat("\nCombining and deduplicating labels...\n")
-
-# Combine paragraph and heading labels
-paragraph_label_table <- rbind(paragraph_label_table, heading_label_table, fill = TRUE)
-
-# Remove duplicate labels (same paragraph_id, label_type, keyword, label_value)
-paragraph_label_table <- unique(paragraph_label_table)
-
-# Assign unique label_id to each row
-paragraph_label_table[, label_id := .I]
-
-# Reorder columns for clarity
-setcolorder(paragraph_label_table, c("paragraph_id", "label_type", "keyword", "label_value", "scope", "label_id"))
-
-cat("✓ Finalization complete\n")
-
-## Validate Scope Assignments ----
-cat("\nValidating scope assignments...\n")
-
-# Check for missing scope values across all relevant label types
-unmatched_iucn <- paragraph_label_table[label_type == "IUCN" & is.na(scope)]
-if (nrow(unmatched_iucn) > 0) {
-  warning(sprintf("⚠️  %d IUCN labels have no scope assigned", nrow(unmatched_iucn)))
-  cat(sprintf("   Unique keywords affected: %d\n", uniqueN(unmatched_iucn$keyword)))
+if (sys.nframe() == 0) {
+  run_database_labels()
+  notify_done()
 }
-
-unmatched_domain <- paragraph_label_table[label_type == "Management Domain" & is.na(scope)]
-if (nrow(unmatched_domain) > 0) {
-  warning(sprintf("⚠️  %d Management Domain labels have no scope assigned", nrow(unmatched_domain)))
-  cat(sprintf("   Unique keywords affected: %d\n", uniqueN(unmatched_domain$keyword)))
-}
-
-unmatched_salmon <- paragraph_label_table[label_type == "Salmon Scope" & is.na(scope)]
-if (nrow(unmatched_salmon) > 0) {
-  warning(sprintf("⚠️  %d Salmon Scope labels have no scope assigned", nrow(unmatched_salmon)))
-  cat(sprintf("   Unique keywords affected: %d\n", uniqueN(unmatched_salmon$keyword)))
-}
-
-# Summary statistics
-cat("\n=== SUMMARY STATISTICS ===\n")
-cat(sprintf("Total labels created: %d\n", nrow(paragraph_label_table)))
-cat(sprintf("Unique paragraphs labeled: %d\n", uniqueN(paragraph_label_table$paragraph_id)))
-cat(sprintf("Labels by type:\n"))
-label_counts <- paragraph_label_table[, .N, by = label_type][order(-N)]
-for (i in seq_len(nrow(label_counts))) {
-  cat(sprintf("  - %s: %d\n", label_counts$label_type[i], label_counts$N[i]))
-}
-
-## Save to SQLite ----
-cat("\nSaving to database...\n")
-dbWriteTable(conn, "paragraph_label_table", paragraph_label_table, overwrite = TRUE)
-dbDisconnect(conn)
-
-## Notify Completion ----
-cat("\n✅ Labeling complete. Table saved to SQLite.\n")
-beep(sound = 1)

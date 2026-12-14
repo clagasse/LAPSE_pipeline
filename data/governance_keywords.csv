@@ -1,84 +1,88 @@
-management_domain,keyword,scope
-Spatial Designation,administrative region,4 - Governance
-Spatial Designation,adverse environmental,4 - Governance
-Governance Administration,appoint,4 - Governance
-Governance Administration,appointed,4 - Governance
-Governance Administration,appointing,4 - Governance
-Species Status and Assessment,aquatic animal,4 - Governance
-Species Status and Assessment,biodiversity,4 - Governance
-Species Status and Assessment,biological,4 - Governance
-Spatial Designation,boundaries,4 - Governance
-Spatial Designation,boundary,4 - Governance
-Spatial Designation,classified water,4 - Governance
-Spatial Designation,classified waters,4 - Governance
-Spatial Designation,community forest,4 - Governance
-Spatial Designation,conservancies,4 - Governance
-Spatial Designation,conservany,4 - Governance
-Spatial Designation,conservation area,4 - Governance
-Spatial Designation,conservation areas,4 - Governance
-Governance Administration,conservation officer,4 - Governance
-Governance Administration,conservation officers,4 - Governance
-Spatial Designation,critical habitat,4 - Governance
-Spatial Designation,crown land,4 - Governance
-Species Status and Assessment,cumulative effect,4 - Governance
-Species Status and Assessment,cumulative effects,4 - Governance
-Governance Administration,delegate,4 - Governance
-Spatial Designation,ecological,4 - Governance
-Species Status and Assessment,ecological community,4 - Governance
-Species Status and Assessment,endangered,4 - Governance
-Spatial Designation,environment,4 - Governance
-Spatial Designation,environmental assessment,4 - Governance
-Spatial Designation,environmental effects,4 - Governance
-Spatial Designation,environmental impact,4 - Governance
-Spatial Designation,environmental quality,4 - Governance
-Species Status and Assessment,extinct,4 - Governance
-Species Status and Assessment,extirpated,4 - Governance
-Governance Administration,fisheries officer,4 - Governance
-Governance Administration,fisheries officers,4 - Governance
-Spatial Designation,fishing zone,4 - Governance
-Spatial Designation,forest region,4 - Governance
-Spatial Designation,habitat conservation,4 - Governance
-Restoration,habitat protection,3 - Habitat
-Spatial Designation,internal waters,4 - Governance
-Governance Administration,jurisdiction,4 - Governance
-Spatial Designation,land use,4 - Governance
-Spatial Designation,management unit,4 - Governance
-Spatial Designation,natural environment,4 - Governance
-Governance Administration,natural resource officer,4 - Governance
-Governance Administration,natural resource officers,4 - Governance
-Spatial Designation,non tidal,4 - Governance
-Species Status and Assessment,osteichthyes,4 - Governance
-Spatial Designation,park community,4 - Governance
-Spatial Designation,park reserve,4 - Governance
-Spatial Designation,park reserves,4 - Governance
-Spatial Designation,private land,4 - Governance
-Species Status and Assessment,qualified environmental professional,4 - Governance
-Restoration,reclaim,3 - Habitat
-Restoration,reclamation,3 - Habitat
-Spatial Designation,region,4 - Governance
-Spatial Designation,regions,4 - Governance
-Restoration,rehabilitate,3 - Habitat
-Restoration,rehabilitated,3 - Habitat
-Restoration,remediation,3 - Habitat
-Restoration,restoration,3 - Habitat
-Restoration,restore,3 - Habitat
-Restoration,restored,3 - Habitat
-Species Status and Assessment,scientific name,4 - Governance
-Species Status and Assessment,scientific names,4 - Governance
-Spatial Designation,sensitive area,4 - Governance
-Spatial Designation,sensitive areas,4 - Governance
-Spatial Designation,significant area,4 - Governance
-Spatial Designation,territorial sea,4 - Governance
-Species Status and Assessment,threatened species,4 - Governance
-Spatial Designation,tidal,4 - Governance
-Governance Administration,water agencies,4 - Governance
-Governance Administration,water agency,4 - Governance
-Spatial Designation,water district,4 - Governance
-Spatial Designation,waters,4 - Governance
-Spatial Designation,wilderness area,4 - Governance
-Spatial Designation,wildlife habitat,4 - Governance
-Spatial Designation,wildlife management area,4 - Governance
-Species Status and Assessment,wildlife species,4 - Governance
-Species Status and Assessment,fauna,4 - Governance
-Spatial Designation,zone,4 - Governance
-Spatial Designation,zones,4 - Governance
+"management_domain","keyword","scope"
+"Governance Administration","administrative region","4 - Governance"
+"Governance Administration","appoint","4 - Governance"
+"Governance Administration","appointed","4 - Governance"
+"Governance Administration","appointing","4 - Governance"
+"Governance Administration","conservation officer","4 - Governance"
+"Governance Administration","conservation officers","4 - Governance"
+"Governance Administration","delegate","4 - Governance"
+"Governance Administration","fisheries officer","4 - Governance"
+"Governance Administration","fisheries officers","4 - Governance"
+"Governance Administration","fishery officer","4 - Governance"
+"Governance Administration","jurisdiction","4 - Governance"
+"Governance Administration","natural resource officer","4 - Governance"
+"Governance Administration","natural resource officers","4 - Governance"
+"Governance Administration","qualified environmental professional","4 - Governance"
+"Governance Administration","water agencies","4 - Governance"
+"Governance Administration","water agency","4 - Governance"
+"Restoration","environmental emergency","3 - Habitat"
+"Restoration","habitat protection","3 - Habitat"
+"Restoration","offset","3 - Habitat"
+"Restoration","reclaim","3 - Habitat"
+"Restoration","reclamation","3 - Habitat"
+"Restoration","rehabilitate","3 - Habitat"
+"Restoration","rehabilitated","3 - Habitat"
+"Restoration","remediation","3 - Habitat"
+"Restoration","restoration","3 - Habitat"
+"Restoration","restore","3 - Habitat"
+"Restoration","restored","3 - Habitat"
+"Spatial Designation","aquatic ecosystem","3 - Habitat"
+"Spatial Designation","biogeoclimatic zone","3 - Habitat"
+"Spatial Designation","biogeoclimatic zones","3 - Habitat"
+"Spatial Designation","community watershed","3 - Habitat"
+"Spatial Designation","conservancies","3 - Habitat"
+"Spatial Designation","conservancy","3 - Habitat"
+"Spatial Designation","conservation area","3 - Habitat"
+"Spatial Designation","conservation areas","3 - Habitat"
+"Spatial Designation","critical habitat","3 - Habitat"
+"Spatial Designation","culturally significant area","3 - Habitat"
+"Spatial Designation","ecological reserve","3 - Habitat"
+"Spatial Designation","ecological reserves","3 - Habitat"
+"Spatial Designation","ecologically significant area","3 - Habitat"
+"Spatial Designation","environmental flow needs","3 - Habitat"
+"Spatial Designation","fish habitat","3 - Habitat"
+"Spatial Designation","fish stream","3 - Habitat"
+"Spatial Designation","fisheries sensitive feature","3 - Habitat"
+"Spatial Designation","fisheries sensitive watershed","3 - Habitat"
+"Spatial Designation","flood plain","3 - Habitat"
+"Spatial Designation","forest region","3 - Habitat"
+"Spatial Designation","habitat conservation","3 - Habitat"
+"Spatial Designation","lakeshore management zone","3 - Habitat"
+"Spatial Designation","marine sensitive feature","3 - Habitat"
+"Spatial Designation","natural environment","3 - Habitat"
+"Spatial Designation","park community","3 - Habitat"
+"Spatial Designation","park reserve","3 - Habitat"
+"Spatial Designation","park reserves","3 - Habitat"
+"Spatial Designation","rearing area","3 - Habitat"
+"Spatial Designation","riparian","3 - Habitat"
+"Spatial Designation","sensitive area","3 - Habitat"
+"Spatial Designation","sensitive areas","3 - Habitat"
+"Spatial Designation","streamside trees","3 - Habitat"
+"Spatial Designation","temperature sensitive stream","3 - Habitat"
+"Spatial Designation","understory vegetation","3 - Habitat"
+"Spatial Designation","wetland","3 - Habitat"
+"Spatial Designation","wilderness area","3 - Habitat"
+"Spatial Designation","wildlife habitat","3 - Habitat"
+"Spatial Designation","wildlife management area","3 - Habitat"
+"Species Status and Assessment","adverse environmental","4 - Governance"
+"Species Status and Assessment","benthic invertebrate","4 - Governance"
+"Species Status and Assessment","benthic invertebrates","4 - Governance"
+"Species Status and Assessment","biodiversity","4 - Governance"
+"Species Status and Assessment","biological monitoring","4 - Governance"
+"Species Status and Assessment","cumulative effect","4 - Governance"
+"Species Status and Assessment","cumulative effects","4 - Governance"
+"Species Status and Assessment","death of fish","4 - Governance"
+"Species Status and Assessment","ecological community","4 - Governance"
+"Species Status and Assessment","ecological integrity","4 - Governance"
+"Species Status and Assessment","endangered","4 - Governance"
+"Species Status and Assessment","environmental assessment","4 - Governance"
+"Species Status and Assessment","environmental effects","4 - Governance"
+"Species Status and Assessment","environmental impact","4 - Governance"
+"Species Status and Assessment","environmental quality","4 - Governance"
+"Species Status and Assessment","extinct","4 - Governance"
+"Species Status and Assessment","extirpated","4 - Governance"
+"Species Status and Assessment","fauna","4 - Governance"
+"Species Status and Assessment","fish population","4 - Governance"
+"Species Status and Assessment","fish populations","4 - Governance"
+"Species Status and Assessment","threatened species","4 - Governance"
+"Species Status and Assessment","wildlife species","4 - Governance"

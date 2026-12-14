@@ -1,113 +1,66 @@
 ################################################################################
 # Title: Agency, CU, and Supporting Data Processing Script
-# Authors: Joe Enns, Cory Lagasse
-# Date Created: 2025-08-26
-# Last Modified: 2025-01-XX
-# Purpose / Description:
-#   Loads supporting data tables (agencies, conservation units, designatable units,
-#   legislation URLs, and actionable clause keywords) into the SQLite database 
-#   for use in analysis and reporting.
-# Dependencies: DBI, RSQLite, data.table, here, beepr
-# Execution: Run in RStudio or via Rscript; ensure working directory is project root
-# Inputs: 
-#   - CSV files in "data/" directory:
-#     * agencies.csv
-#     * cu_ranking.csv
-#     * du_list.csv
-#     * legislation_url.csv
-#     * actionable_clause_keywords.csv
-# Outputs:
-#   - Updates SQLite database "output/legislation.db" with five tables:
-#     * agencies
-#     * cu_ranking
-#     * du_list
-#     * legislation_url
-#     * actionable_clause_keywords
+# Purpose:
+#   Loads supporting data tables (agencies, conservation units, designatable
+#   units, legislation URLs, and actionable clause keywords) into legislation.db.
 ################################################################################
 
-## Load Libraries ----
 library(here)
 library(data.table)
+library(DBI)
 library(RSQLite)
-library(beepr)
 
-## Define file paths ----
-agencies_path <- here("data", "agencies.csv")
-cu_ranking_path <- here("data", "cu_ranking.csv")
-du_list_path <- here("data", "du_list.csv")
-legislation_url_path <- here("data", "legislation_url.csv")
-actionable_clause_keywords_path <- here("data", "actionable_clause_keywords.csv")
+if (!exists("init_pipeline_root", mode = "function")) {
+  utils_candidates <- c("R/utils.R", "LAPSE_pipeline/R/utils.R")
+  utils_path <- utils_candidates[file.exists(utils_candidates)][1]
+  if (is.na(utils_path)) stop("Cannot locate R/utils.R")
+  source(utils_path)
+}
+init_pipeline_root()
 
-## Read CSV files ----
-## Note: Using file= explicitly to handle paths with spaces
-## Also cleaning BOM characters and non-printable chars from key columns
-cat("Reading CSV files...\n")
-
-# Helper function to read CSV with BOM handling
 read_csv_clean <- function(filepath) {
   dt <- fread(file = filepath, encoding = "UTF-8")
-  # Clean BOM from first column name if present
   old_names <- names(dt)
   new_names <- gsub("^\ufeff", "", old_names)
   new_names <- gsub("^\xef\xbb\xbf", "", new_names)
-  if(!identical(old_names, new_names)) {
-    setnames(dt, new_names)
+  if (!identical(old_names, new_names)) setnames(dt, new_names)
+  dt
+}
+
+run_database_cu <- function() {
+  agencies <- read_csv_clean(here("data", "agencies.csv"))
+  if ("agency" %in% names(agencies)) {
+    agencies[, agency := clean_legislative_text(agency)]
   }
-  return(dt)
+  if ("act_name" %in% names(agencies)) {
+    agencies[, act_name := clean_legislative_text(act_name)]
+    agencies[, act_name_key := gsub("\\bmaa nulth\\b", "maanulth", str_squish(gsub("[^a-z0-9]+", " ", tolower(act_name))))]
+  }
+  cu_ranking <- read_csv_clean(here("data", "cu_ranking.csv"))
+  du_list <- read_csv_clean(here("data", "du_list.csv"))
+  legislation_url <- read_csv_clean(here("data", "legislation_url.csv"))
+  if ("legislation_name" %in% names(legislation_url)) {
+    legislation_url[, legislation_name := clean_legislative_text(legislation_name)]
+  }
+  actionable_clause_keywords <- read_csv_clean(here("data", "actionable_clause_keywords.csv"))
+
+  output_dir <- here("output")
+  dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
+  conn <- dbConnect(SQLite(), dbname = file.path(output_dir, "legislation.db"))
+  on.exit(dbDisconnect(conn), add = TRUE)
+
+  dbWriteTable(conn, "agencies", agencies, overwrite = TRUE)
+  dbWriteTable(conn, "cu_ranking", cu_ranking, overwrite = TRUE)
+  dbWriteTable(conn, "du_list", du_list, overwrite = TRUE)
+  dbWriteTable(conn, "legislation_url", legislation_url, overwrite = TRUE)
+  dbWriteTable(conn, "actionable_clause_keywords", actionable_clause_keywords, overwrite = TRUE)
+
+  cat(sprintf("Saved supporting tables (agencies=%d, cu_ranking=%d, du_list=%d).\n",
+              nrow(agencies), nrow(cu_ranking), nrow(du_list)))
+  invisible(TRUE)
 }
 
-agencies <- read_csv_clean(agencies_path)
-# Clean join column
-if("act_name" %in% names(agencies)) {
-  agencies[, act_name := trimws(gsub("[^[:print:]]", "", act_name))]
+if (sys.nframe() == 0) {
+  run_database_cu()
+  notify_done()
 }
-cat("  agencies:", nrow(agencies), "rows\n")
-
-cu_ranking <- read_csv_clean(cu_ranking_path)
-cat("  cu_ranking:", nrow(cu_ranking), "rows\n")
-
-du_list <- read_csv_clean(du_list_path)
-cat("  du_list:", nrow(du_list), "rows\n")
-
-legislation_url <- read_csv_clean(legislation_url_path)
-# Clean join column
-if("legislation_name" %in% names(legislation_url)) {
-  legislation_url[, legislation_name := trimws(gsub("[^[:print:]]", "", legislation_name))]
-}
-cat("  legislation_url:", nrow(legislation_url), "rows\n")
-
-actionable_clause_keywords <- read_csv_clean(actionable_clause_keywords_path)
-cat("  actionable_clause_keywords:", nrow(actionable_clause_keywords), "rows\n")
-
-cat("CSV files loaded\n")
-
-## Connect to SQLite database ----
-output_dir <- here("output")
-if (!dir.exists(output_dir)) dir.create(output_dir, recursive = TRUE)
-
-db_path <- file.path(output_dir, "legislation.db")
-conn <- dbConnect(SQLite(), dbname = db_path)
-
-## Write tables to database ----
-cat("\nWriting tables to database...\n")
-dbWriteTable(conn, "agencies", agencies, overwrite = TRUE)
-cat("  ✓ agencies table saved\n")
-
-dbWriteTable(conn, "cu_ranking", cu_ranking, overwrite = TRUE)
-cat("  ✓ cu_ranking table saved\n")
-
-dbWriteTable(conn, "du_list", du_list, overwrite = TRUE)
-cat("  ✓ du_list table saved\n")
-
-dbWriteTable(conn, "legislation_url", legislation_url, overwrite = TRUE)
-cat("  ✓ legislation_url table saved\n")
-
-dbWriteTable(conn, "actionable_clause_keywords", actionable_clause_keywords, overwrite = TRUE)
-cat("  ✓ actionable_clause_keywords table saved\n")
-
-## Disconnect ----
-dbDisconnect(conn)
-
-## Notify Completion ----
-cat("\n✅ All tables saved to SQLite database.\n")
-beep(sound = 1)

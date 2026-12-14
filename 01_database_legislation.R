@@ -1,159 +1,166 @@
 ################################################################################
-# Title: Database Legislation Table
-# Authors: Joe Enns, Cory Lagasse, Max Elinson
-# Date Created: 2025-08-07
-# Purpose / Description: 
-#   This script processes HTML files containing metadata about legislation, 
-#   extracts relevant information, and saves it into a structured SQLite database.
-# Dependencies: DBI, RSQLite, data.table, here
-# Execution: Run in RStudio or via Rscript; ensure working directory is project root
-# Inputs: 
-#   HTML files located in the "data/legislation_html" directory.
-# Outputs:
-#   A SQLite database file named "legislation.db" in the "output" directory,
-#   containing a table with metadata about the legislation.
+# Title: Database Legislation Metadata Table (XML-Backed)
+# Purpose:
+#   Builds LegislationMetadata, StatuteManifest, and PipelineMetadata tables in
+#   output/legislation.db from data/statute_manifest.csv and cached XML files.
 ################################################################################
 
-## Set Working Directory ----
 library(here)
-
-## Load Libraries ----
 library(data.table)
 library(xml2)
-library(rvest)
 library(stringi)
 library(stringr)
+library(DBI)
 library(RSQLite)
-library(beepr)
 
-## Define the folders dynamically using `here()` ----
-html_dirs <- here("data", "legislation_html")
-
-## Read all HTML files from the directory ----
-html_files <- unlist(lapply(html_dirs, function(dir) {
-  list.files(path = dir, pattern = "\\.html$", full.names = TRUE, recursive = TRUE)
-}))
-
-## Normalize paths to handle special characters ----
-html_files <- normalizePath(html_files, winslash = "/", mustWork = FALSE)
-
-## Debugging print: Confirm files found ----
-cat("Total HTML files detected:", length(html_files), "\n")
-
-## Stop if no files are found ----
-if (length(html_files) == 0) stop("No HTML files found in the specified directories.")
-
-## Initialize legislation_table ----
-legislation_table <- data.table(
-  legislation_id = integer(),
-  jurisdiction = character(),
-  legislation_type = character(),
-  act_name = character(),
-  legislation_name = character()
-)
-
-## Utility Functions ----
-clean_text <- function(text) {
-  text <- stri_enc_toutf8(text)  # Convert to UTF-8 safely
-  text <- stri_trans_general(text, "Latin-ASCII")
-  text <- gsub("[^[:print:]]", "", text)
-  return(trimws(text))
+if (!exists("init_pipeline_root", mode = "function")) {
+  utils_candidates <- c("R/utils.R", "LAPSE_pipeline/R/utils.R")
+  utils_path <- utils_candidates[file.exists(utils_candidates)][1]
+  if (is.na(utils_path)) stop("Cannot locate R/utils.R")
+  source(utils_path)
 }
+init_pipeline_root()
 
-format_act_name <- function(act_name) {
-  act_name <- gsub(r"(\s*\(.*?\))", "", act_name, perl = TRUE)
-  act_name <- gsub(r"(\s*\[.*?\])", "", act_name, perl = TRUE)
-  act_name <- tolower(act_name)
-  act_name <- gsub("(^|\\s)([a-z])", "\\1\\U\\2", act_name, perl = TRUE)
-  return(trimws(act_name))
-}
+source(here("R", "parse_federal_xml.R"))
+source(here("R", "parse_bc_xml.R"))
 
-extract_legislation_name <- function(html_file) {
-  legislation_name <- html_file %>% html_nodes("h1.HeadTitle, div#title h2") %>% html_text(trim = TRUE)
-  legislation_name <- ifelse(length(legislation_name) > 0, clean_text(legislation_name[1]), "Unknown Legislation")
-  legislation_name <- gsub(r"(\s*\(.*?$)", "", legislation_name, perl = TRUE)
-  return(trimws(legislation_name))
-}
-
-extract_jurisdiction <- function(html_file) {
-  head_attrs <- xml_attrs(html_file %>% html_node("head"))
-  meta_description <- html_file %>% html_node("meta[name='description']") %>% html_attr("content")
-  meta_breadcrumb <- html_file %>% html_node("meta[name='breadcrumb']") %>% html_attr("content")
-  
-  jurisdiction <- ifelse(any(grepl("www.gov.bc.ca", head_attrs)) || grepl("British Columbia", meta_breadcrumb), "Provincial",
-                         ifelse(!is.na(meta_description) && grepl("Federal laws of Canada", meta_description), "Federal", "Unknown"))
-  return(jurisdiction)
-}
-
-extract_legislation_type <- function(legislation_name) {
-  legislation_type <- fifelse(
-    grepl("\\bRegulation\\b", legislation_name, ignore.case = TRUE) | 
-      grepl("\\bRegulations\\b", legislation_name, ignore.case = TRUE), "Regulations",
-    fifelse(grepl("\\bOrder\\b", legislation_name, ignore.case = TRUE) & !grepl("\\bAct\\b", legislation_name, ignore.case = TRUE), "Order",
-            fifelse(grepl("\\bAct\\b", legislation_name, ignore.case = TRUE), "Act",
-                    fifelse(grepl("\\bCode\\b", legislation_name, ignore.case = TRUE), "Code", ""))))
-  return(legislation_type)
-}
-
-extract_act_name <- function(html_file, legislation_name, legislation_type) {
-  act_name <- if (legislation_type == "Act") {
-    legislation_name
-  } else {
-    html_file %>% html_node("p.EnablingAct a, div#actname h2") %>% html_text(trim = TRUE)
+#' Resolve cached XML file path(s) for a manifest row
+get_cached_xml_paths <- function(row) {
+  if (row$source_format == "federal_xml") {
+    repo_dir <- here("data", "raw_xml", "federal_repo")
+    p <- file.path(repo_dir, row$source_locator)
+    if (file.exists(p)) return(p)
+    sub_dir <- dirname(p)
+    if (dir.exists(sub_dir)) {
+      candidates <- list.files(sub_dir, pattern = "\\.xml$", full.names = TRUE)
+      norm <- function(x) tolower(gsub("[^a-z0-9]", "", x))
+      hits <- candidates[norm(tools::file_path_sans_ext(basename(candidates))) == norm(row$instrument_id)]
+      if (length(hits) >= 1) return(hits[1])
+    }
+    return(character(0))
   }
-  
-  act_name <- ifelse(length(act_name) > 0, clean_text(act_name), legislation_name)
-  act_name <- format_act_name(act_name)
-  return(act_name)
+
+  bc_root <- here("data", "raw_xml", "provincial")
+  single_file <- file.path(bc_root, paste0(row$instrument_id, ".xml"))
+  if (file.exists(single_file)) return(single_file)
+
+  part_dir <- file.path(bc_root, row$instrument_id)
+  if (dir.exists(part_dir)) {
+    parts <- sort(list.files(part_dir, pattern = "\\.xml$", full.names = TRUE))
+    if (length(parts) > 0) return(parts)
+  }
+  character(0)
 }
 
-## Track problematic files ----
-bad_files <- character()
+run_database_legislation <- function() {
+  manifest <- fread(here("data", "statute_manifest.csv"), colClasses = "character", encoding = "UTF-8")
+  included <- manifest[include == "TRUE"]
+  if (nrow(included) == 0) stop("No included statutes found in data/statute_manifest.csv")
 
-## Process Each HTML File ----
-for (i in seq_along(html_files)) {
-  file <- html_files[i]
-  legislation_id <- i
-  
-  tryCatch({
-    raw_text <- readLines(file, warn = FALSE, encoding = "UTF-8")
-    html_file <- read_html(paste(raw_text, collapse = "\n"))
-    legislation_name <- gsub("_", " ", tools::file_path_sans_ext(basename(file)))
-    jurisdiction <- extract_jurisdiction(html_file)
-    legislation_type <- extract_legislation_type(legislation_name)
-    act_name <- extract_act_name(html_file, legislation_name, legislation_type)
-    
-    legislation_table <- rbind(legislation_table, data.table(
-      legislation_id = legislation_id,
-      jurisdiction = jurisdiction,
-      legislation_type = legislation_type,
-      act_name = act_name,
-      legislation_name = legislation_name
-    ), fill = TRUE)
-    
-  }, error = function(e) {
-    message(sprintf("Error processing file %s: %s", file, e$message))
-    bad_files <<- c(bad_files, file)
-  })
+  # Load agencies for act_name normalization check
+  agencies_dt <- fread(here("data", "agencies.csv"), colClasses = "character", encoding = "UTF-8")
+  norm_key <- function(x) {
+    k <- str_squish(gsub("[^a-z0-9]+", " ", tolower(clean_legislative_text(x))))
+    gsub("\\bmaa nulth\\b", "maanulth", k)
+  }
+  agencies_dt[, act_key := norm_key(act_name)]
+
+  meta_rows <- vector("list", nrow(included))
+  bad_files <- character()
+
+  for (i in seq_len(nrow(included))) {
+    r <- included[i]
+    xml_paths <- get_cached_xml_paths(r)
+    if (length(xml_paths) == 0) {
+      bad_files <- c(bad_files, r$instrument_id)
+      next
+    }
+
+    parsed_meta <- tryCatch({
+      if (r$source_format == "federal_xml") {
+        parse_federal_metadata(xml_paths[1], r)
+      } else {
+        parse_bc_metadata(xml_paths, r)
+      }
+    }, error = function(e) {
+      warning(sprintf("Metadata parse failed for %s: %s", r$instrument_id, e$message))
+      bad_files <<- c(bad_files, r$instrument_id)
+      NULL
+    })
+
+    if (is.null(parsed_meta)) next
+
+    act_name_val <- if (!is.na(r$act_name) && nzchar(r$act_name)) {
+      r$act_name
+    } else if (!is.na(parsed_meta$enabling_act_name) && nzchar(parsed_meta$enabling_act_name)) {
+      parsed_meta$enabling_act_name
+    } else {
+      r$legislation_name
+    }
+
+    meta_rows[[i]] <- data.table(
+      legislation_id = as.integer(i),
+      instrument_id = r$instrument_id,
+      jurisdiction = r$jurisdiction,
+      legislation_type = r$legislation_type,
+      instrument_subtype = r$instrument_subtype,
+      act_name = act_name_val,
+      act_name_key = norm_key(act_name_val),
+      legislation_name = r$legislation_name,
+      official_title = parsed_meta$official_title %||% r$legislation_name,
+      instrument_number = parsed_meta$instrument_number %||% NA_character_,
+      enabling_act_id = parsed_meta$enabling_act_id %||% NA_character_,
+      consolidation_date = parsed_meta$consolidation_date %||% NA_character_,
+      last_amended_date = parsed_meta$last_amended_date %||% NA_character_,
+      source_format = r$source_format,
+      source_locator = r$source_locator,
+      url = r$url
+    )
+  }
+
+  legislation_table <- rbindlist(Filter(Negate(is.null), meta_rows), fill = TRUE)
+
+  # Check agency join coverage
+  unmatched_agencies <- setdiff(unique(legislation_table$act_name_key), unique(agencies_dt$act_key))
+  if (length(unmatched_agencies) > 0) {
+    cat(sprintf("Note: %d act_name_key values have no entry in data/agencies.csv.\n", length(unmatched_agencies)))
+  }
+
+  # Pipeline provenance metadata
+  fetch_meta_path <- here("data", "raw_xml", "fetch_metadata.csv")
+  fetch_meta <- if (file.exists(fetch_meta_path)) fread(fetch_meta_path, colClasses = "character") else data.table()
+  pipeline_sha <- tryCatch(
+    trimws(system2("git", c("-C", shQuote(here()), "rev-parse", "HEAD"), stdout = TRUE)[1]),
+    error = function(e) NA_character_
+  )
+  pipeline_meta <- data.table(
+    run_timestamp = format(Sys.time(), "%Y-%m-%d %H:%M:%S %Z"),
+    lapse_pipeline_sha = pipeline_sha %||% NA_character_,
+    federal_xml_sha = if (nrow(fetch_meta[source == "federal_laws_lois_xml"]) > 0) fetch_meta[source == "federal_laws_lois_xml"]$version_or_sha[1] else NA_character_,
+    bc_fetch_date = if (nrow(fetch_meta[source == "bc_civix_xml"]) > 0) fetch_meta[source == "bc_civix_xml"]$version_or_sha[1] else NA_character_,
+    n_included_statutes = nrow(legislation_table),
+    n_excluded_statutes = nrow(manifest[include != "TRUE"])
+  )
+
+  output_dir <- here("output")
+  dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
+  db_path <- file.path(output_dir, "legislation.db")
+  conn <- dbConnect(SQLite(), dbname = db_path)
+  on.exit(dbDisconnect(conn), add = TRUE)
+
+  dbWriteTable(conn, "LegislationMetadata", legislation_table, overwrite = TRUE)
+  dbWriteTable(conn, "StatuteManifest", manifest, overwrite = TRUE)
+  dbWriteTable(conn, "PipelineMetadata", pipeline_meta, overwrite = TRUE)
+
+  if (length(bad_files) > 0) {
+    stop(sprintf("Failed to load XML metadata for %d statutes: %s", length(bad_files), paste(bad_files, collapse = ", ")))
+  }
+
+  cat(sprintf("Saved LegislationMetadata (%d statutes) to %s\n", nrow(legislation_table), db_path))
+  invisible(legislation_table)
 }
 
-## Save to SQLite Database ----
-output_dir <- here("output")
-if (!dir.exists(output_dir)) dir.create(output_dir, recursive = TRUE)
-
-db_path <- file.path(output_dir, "legislation.db")
-conn <- dbConnect(SQLite(), dbname = db_path)
-dbWriteTable(conn, "LegislationMetadata", legislation_table, overwrite = TRUE)
-dbDisconnect(conn)
-
-## Save list of bad files ----
-if (length(bad_files) > 0) {
-  writeLines(bad_files, file.path(output_dir, "bad_html_files.txt"))
-  cat("Some files failed to process. See 'bad_html_files.txt' for details.\n")
-} else {
-  cat("All files processed successfully.\n")
+if (sys.nframe() == 0) {
+  run_database_legislation()
+  notify_done()
 }
-
-## Notify Completion ----
-cat("âœ… Labeling complete. Table saved to SQLite.\n")
-beep(sound = 1)

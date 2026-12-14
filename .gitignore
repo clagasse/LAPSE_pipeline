@@ -3,9 +3,10 @@
 .RData
 .Ruserdata
 
-# Ignore legislation database and HTML files
+# Ignore legislation database and HTML/XML files
 output/legislation.db
 data/legislation_html/
+data/raw_xml/
 data/*.xlsx
 *.xlsx
 

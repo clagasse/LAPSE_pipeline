@@ -1,0 +1,46 @@
+activity_l1,activity_l2,management_domain,threat_category,scope,h_category
+"0. Restoration, Assessment, and Designation",0.1 Restoration and remediation,Restoration,Restoration,3 - Habitat,habitat
+"0. Restoration, Assessment, and Designation",0.2 Habitat designation and protection,Spatial Designation,Spatial Designation,3 - Habitat,habitat
+"0. Restoration, Assessment, and Designation",0.3 Biodiversity and species assessment,Species Status and Assessment,Biodiversity assessment and research,4 - Governance,
+"1. Residential, Commercial & Recreation Areas",1.1 Residential Areas,Water Use and Watercourse Modifications,Water Use and Watercourse Modifications,3 - Habitat,habitat
+"1. Residential, Commercial & Recreation Areas",1.2 Commercial & Industrial Areas,Water Use and Watercourse Modifications,Water Use and Watercourse Modifications,3 - Habitat,habitat
+"1. Residential, Commercial & Recreation Areas",1.3 Recreation & Tourism Areas,Water Use and Watercourse Modifications,Water Use and Watercourse Modifications,3 - Habitat,habitat
+10. Natural Disasters,10.1 Geological Events,Climate Change and Natural Disasters,Climate Change and Natural Disasters,3 - Habitat,habitat
+10. Natural Disasters,10.2 Severe Weather Events,Climate Change and Natural Disasters,Climate Change and Natural Disasters,3 - Habitat,habitat
+11. Climate Change,11.1 Changes in Physical & Chemical Regimes,Climate Change and Natural Disasters,Climate Change and Natural Disasters,3 - Habitat,habitat
+11. Climate Change,11.2 Changes in Temperature Regimes,Climate Change and Natural Disasters,Climate Change and Natural Disasters,3 - Habitat,habitat
+11. Climate Change,11.3 Changes in Precipitation & Hydrological Regimes,Climate Change and Natural Disasters,Climate Change and Natural Disasters,3 - Habitat,habitat
+2. Agriculture & Aquaculture,2.1 Annual & Perennial Non-Timber Crops,Agriculture,Agriculture,3 - Habitat,habitat
+2. Agriculture & Aquaculture,2.2 Wood & Pulp Plantations,Forest and Range,Agriculture,3 - Habitat,habitat
+2. Agriculture & Aquaculture,"2.3 Terrestrial Animal Farming, Ranching & Herding",Forest and Range,Agriculture,3 - Habitat,habitat
+2. Agriculture & Aquaculture,2.4 Marine & Freshwater Aquaculture,Aquaculture and Hatcheries,Aquaculture and Hatcheries,2 - Fish,hatcheries
+3. Energy Production & Mining,3.1 Oil & Gas Exploration & Extraction,Mining and Energy,Mining and Energy,3 - Habitat,habitat
+3. Energy Production & Mining,3.2 Mining & Quarrying,Mining and Energy,Mining and Energy,3 - Habitat,habitat
+3. Energy Production & Mining,3.3 Renewable Energy,Mining and Energy,Mining and Energy,3 - Habitat,habitat
+"4. Transportation, Service & Security Corridors","4.1 Roads, Trails & Railroads",Transportation Infrastructure,Transportation Infrastructure,3 - Habitat,habitat
+"4. Transportation, Service & Security Corridors",4.2 Utility & Service Lines,Transportation Infrastructure,Transportation Infrastructure,3 - Habitat,habitat
+"4. Transportation, Service & Security Corridors",4.3 Shipping Lanes,Transportation Infrastructure,Transportation Infrastructure,3 - Habitat,habitat
+"4. Transportation, Service & Security Corridors",4.4 Atmospheric & Space Activities,Transportation Infrastructure,Transportation Infrastructure,3 - Habitat,habitat
+"4. Transportation, Service & Security Corridors",4.5 Fencing & Walls,Transportation Infrastructure,Transportation Infrastructure,3 - Habitat,habitat
+5. Biological Resource Use & Control,"5.1 Hunting, Collecting & Controlling Terrestrial Animals",Human Disturbance,Human Disturbance,3 - Habitat,
+5. Biological Resource Use & Control,"5.2 Gathering, Harvesting & Controlling Terrestrial Plants",Human Disturbance,Human Disturbance,3 - Habitat,
+5. Biological Resource Use & Control,"5.3 Logging, Harvesting & Controlling Trees",Forest and Range,Forestry,3 - Habitat,habitat
+5. Biological Resource Use & Control,"5.4 Fishing, Harvesting & Controlling Aquatic Species",Fisheries,Fisheries,2 - Fish,harvest
+6. Human Intrusions & Disturbances,6.1 Recreational Activities,Human Disturbance,Human Disturbance,3 - Habitat,human activities
+6. Human Intrusions & Disturbances,"6.2 Conflict, Civil Unrest & Security Activities",Human Disturbance,Human Disturbance,3 - Habitat,
+6. Human Intrusions & Disturbances,6.3 Other Human Disturbances,Human Disturbance,Biodiversity assessment and research,3 - Habitat,harvest
+7. Natural System Management & Modifications,7.1 Fire & Fire Management,Water Use and Watercourse Modifications,Water Use and Watercourse Modifications,3 - Habitat,habitat
+7. Natural System Management & Modifications,7.2 Dams & Water Management / Use,Water Use and Watercourse Modifications,Water Use and Watercourse Modifications,3 - Habitat,hydro
+7. Natural System Management & Modifications,7.3 Earth & Sediment Management,Water Use and Watercourse Modifications,Water Use and Watercourse Modifications,3 - Habitat,habitat
+7. Natural System Management & Modifications,7.4 Weather & Climate Management,Water Use and Watercourse Modifications,Water Use and Watercourse Modifications,3 - Habitat,
+7. Natural System Management & Modifications,7.5 Biological System Management,Water Use and Watercourse Modifications,Water Use and Watercourse Modifications,3 - Habitat,
+7. Natural System Management & Modifications,7.6 Removing / Reducing Human Management,Water Use and Watercourse Modifications,Water Use and Watercourse Modifications,3 - Habitat,
+"8. Invasive / Other Problematic Species, Genes & Pathogens",8.1 Invasive Non-Native / Alien Species,Invasive or Problematic Species and Disease,Invasive or Problematic Species and Disease,3 - Habitat,habitat
+"8. Invasive / Other Problematic Species, Genes & Pathogens",8.2 Problematic Native Species,Invasive or Problematic Species and Disease,Invasive or Problematic Species and Disease,3 - Habitat,habitat
+"8. Invasive / Other Problematic Species, Genes & Pathogens",8.3 Introduced Genetic Material,Aquaculture and Hatcheries,Aquaculture and Hatcheries,2 - Fish,hatcheries
+"8. Invasive / Other Problematic Species, Genes & Pathogens",8.4 Pathogens,Invasive or Problematic Species and Disease,Invasive or Problematic Species and Disease,2 - Fish,hatcheries
+9. Pollution,9.1 Water-Borne & Other Effluent Pollution,Pollution,Pollution,3 - Habitat,habitat
+9. Pollution,9.2 Garbage & Solid Waste,Pollution,Pollution,3 - Habitat,habitat
+9. Pollution,9.3 Air-Borne Pollutants,Pollution,Pollution,3 - Habitat,habitat
+9. Pollution,9.4 Energy Emissions,Pollution,Pollution,3 - Habitat,habitat
+0. Governance Administration,0.0 Governance Administration,Governance Administration,Governance Administration,4 - Governance,

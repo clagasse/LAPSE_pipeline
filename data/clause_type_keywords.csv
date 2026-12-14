@@ -1,100 +1,107 @@
-﻿keyword,clause_type
-administration,"Administration, Application, & Structure"
-agreement,"Licence, Permitting, & Exemptions"
-amended,Interpretation & Purpose
-application,"Administration, Application, & Structure"
-applies,"Administration, Application, & Structure"
-area,Designation
-authorization,Authorization & Mandate
-authorizations,Authorization & Mandate
-authorized,Authorization & Mandate
-authorizing,Authorization & Mandate
-boundary,Designation
-change approval,"Licence, Permitting, & Exemptions"
-class,Designation
-classes,Designation
-contravene,"Prohibition, Restriction, or Limitation"
-contravenes,"Prohibition, Restriction, or Limitation"
-covenant,"Licence, Permitting, & Exemptions"
-deemed,Designation
-definition,Interpretation & Purpose
-definitions,Interpretation & Purpose
-designate,Designation
-designated,Designation
-designating,Designation
-designation,Designation
-district,Designation
-does not apply,"Licence, Permitting, & Exemptions"
-establish,Designation
-established,Designation
-establishment,Designation
-exception,"Licence, Permitting, & Exemptions"
-exceptions,"Licence, Permitting, & Exemptions"
-exempt,"Licence, Permitting, & Exemptions"
-exemption,"Licence, Permitting, & Exemptions"
-exemtions,"Licence, Permitting, & Exemptions"
-granting,Authorization & Mandate
-in the case of,Instruction
-includes,Interpretation & Purpose
-instruction,Instruction
-lands,Designation
-licence,"Licence, Permitting, & Exemptions"
-licencing,"Licence, Permitting, & Exemptions"
-license,"Licence, Permitting, & Exemptions"
-licensee,"Licence, Permitting, & Exemptions"
-licenses,"Licence, Permitting, & Exemptions"
-limit,"Prohibition, Restriction, or Limitation"
-limitation,"Prohibition, Restriction, or Limitation"
-limitations,"Prohibition, Restriction, or Limitation"
-limits,"Prohibition, Restriction, or Limitation"
-may,Authorization & Mandate
-may direct,Authorization & Mandate
-meaning,Interpretation & Purpose
-means,Interpretation & Purpose
-must,Instruction
-must not,"Prohibition, Restriction, or Limitation"
-no person,"Prohibition, Restriction, or Limitation"
-no person may,"Prohibition, Restriction, or Limitation"
-no person shall,"Prohibition, Restriction, or Limitation"
-no persons,"Prohibition, Restriction, or Limitation"
-objective,Interpretation & Purpose
-objectives,Interpretation & Purpose
-obligation,Instruction
-obligations,Instruction
-implement,Instruction
-implemented,Instruction
-implementation,Instruction
-offence,"Prohibition, Restriction, or Limitation"
-permission,"Licence, Permitting, & Exemptions"
-permit,"Licence, Permitting, & Exemptions"
-permits,"Licence, Permitting, & Exemptions"
-permitted,"Licence, Permitting, & Exemptions"
-permitting,"Licence, Permitting, & Exemptions"
-plan,Instruction
-powers,Authorization & Mandate
-preclude,Interpretation & Purpose
-prescribe,Designation
-prescribed,Designation
-prohibit,"Prohibition, Restriction, or Limitation"
-prohibited,"Prohibition, Restriction, or Limitation"
-prohibition,"Prohibition, Restriction, or Limitation"
-prohibitions,"Prohibition, Restriction, or Limitation"
-property,Designation
-purpose,Interpretation & Purpose
-purposes,Interpretation & Purpose
-quota,"Licence, Permitting, & Exemptions"
-quotas,"Licence, Permitting, & Exemptions"
-regulate,"Prohibition, Restriction, or Limitation"
-report,Instruction
-restrict,"Prohibition, Restriction, or Limitation"
-restriction,"Prohibition, Restriction, or Limitation"
-restrictions,"Prohibition, Restriction, or Limitation"
-right to,Authorization & Mandate
-role,Authorization & Mandate
-shall,Instruction
-shall not,"Prohibition, Restriction, or Limitation"
-submit,Instruction
-surcharge,"Licence, Permitting, & Exemptions"
-tag,"Licence, Permitting, & Exemptions"
-to be used,Instruction
-unless,"Licence, Permitting, & Exemptions"
+"keyword","clause_type"
+"administration","Administration, Application, & Structure"
+"agreement","Administration, Application, & Structure"
+"allocated","Licensing & Exemptions"
+"allocation","Licensing & Exemptions"
+"allocations","Licensing & Exemptions"
+"amended","Interpretation & Purpose"
+"application","Administration, Application, & Structure"
+"applies","Administration, Application, & Structure"
+"assigned to","Administration, Application, & Structure"
+"authority","Authorization"
+"authorization","Authorization"
+"authorizations","Authorization"
+"authorized","Authorization"
+"authorizing","Authorization"
+"boundary","Designation"
+"certainty","Interpretation & Purpose"
+"change approval","Licensing & Exemptions"
+"classification","Designation"
+"classify","Designation"
+"contravene","Restrictions & Prohibitions"
+"contravenes","Restrictions & Prohibitions"
+"contravention","Restrictions & Prohibitions"
+"covenant","Administration, Application, & Structure"
+"deemed","Designation"
+"definition","Interpretation & Purpose"
+"definitions","Interpretation & Purpose"
+"delegate","Authorization"
+"designate","Designation"
+"designated","Designation"
+"designating","Designation"
+"designation","Designation"
+"direction given","Instruction"
+"district","Designation"
+"does not apply","Licensing & Exemptions"
+"duty","Instruction"
+"establish","Designation"
+"established","Designation"
+"establishment","Designation"
+"exception","Licensing & Exemptions"
+"exceptions","Licensing & Exemptions"
+"exempt","Licensing & Exemptions"
+"exemption","Licensing & Exemptions"
+"exemptions","Licensing & Exemptions"
+"granting","Authorization"
+"implement","Instruction"
+"implementation","Instruction"
+"implemented","Instruction"
+"in the case of","Instruction"
+"includes","Interpretation & Purpose"
+"instruction","Instruction"
+"interpretation","Interpretation & Purpose"
+"lands","Designation"
+"licence","Licensing & Exemptions"
+"licencing","Licensing & Exemptions"
+"license","Licensing & Exemptions"
+"licensee","Licensing & Exemptions"
+"licenses","Licensing & Exemptions"
+"limitation period","Licensing & Exemptions"
+"may direct","Authorization"
+"may employ","Authorization"
+"may exercise","Authorization"
+"may issue","Authorization"
+"may request","Authorization"
+"meaning","Interpretation & Purpose"
+"means","Interpretation & Purpose"
+"must","Instruction"
+"must not","Restrictions & Prohibitions"
+"no person","Restrictions & Prohibitions"
+"no person may","Restrictions & Prohibitions"
+"no person shall","Restrictions & Prohibitions"
+"no persons","Restrictions & Prohibitions"
+"not responsible","Licensing & Exemptions"
+"objective","Interpretation & Purpose"
+"objectives","Interpretation & Purpose"
+"obligation","Instruction"
+"obligations","Instruction"
+"offence","Restrictions & Prohibitions"
+"permission","Licensing & Exemptions"
+"permit","Licensing & Exemptions"
+"permits","Licensing & Exemptions"
+"permitted","Licensing & Exemptions"
+"permitting","Licensing & Exemptions"
+"plan","Instruction"
+"powers","Authorization"
+"preclude","Interpretation & Purpose"
+"prescribe","Designation"
+"prescribed","Designation"
+"prohibit","Restrictions & Prohibitions"
+"prohibited","Restrictions & Prohibitions"
+"prohibition","Restrictions & Prohibitions"
+"prohibitions","Restrictions & Prohibitions"
+"property","Designation"
+"purpose","Interpretation & Purpose"
+"purposes","Interpretation & Purpose"
+"regulate","Restrictions & Prohibitions"
+"report","Instruction"
+"responsible for","Instruction"
+"restrict","Restrictions & Prohibitions"
+"restriction","Restrictions & Prohibitions"
+"restrictions","Restrictions & Prohibitions"
+"right to","Authorization"
+"role","Authorization"
+"shall","Instruction"
+"shall not","Restrictions & Prohibitions"
+"submit","Instruction"
+"to be used","Instruction"

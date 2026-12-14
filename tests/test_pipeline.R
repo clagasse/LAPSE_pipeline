@@ -1,0 +1,139 @@
+################################################################################
+# Title: Unit & Integration Tests for LAPSE Pipeline
+# Run with: Rscript tests/test_pipeline.R
+################################################################################
+
+library(testthat)
+library(here)
+library(data.table)
+library(DBI)
+library(RSQLite)
+
+utils_candidates <- c("R/utils.R", "../R/utils.R", "LAPSE_pipeline/R/utils.R")
+utils_path <- utils_candidates[file.exists(utils_candidates)][1]
+if (is.na(utils_path)) stop("Cannot locate R/utils.R")
+source(utils_path)
+init_pipeline_root()
+
+source(here("R", "validate_keywords.R"))
+source(here("R", "parse_federal_xml.R"))
+source(here("R", "parse_bc_xml.R"))
+source(here("03_database_labels.R"))
+source(here("05_actionable_clauses.R"))
+
+test_that("Tidy keyword schema validates with zero errors", {
+  kw <- load_and_validate_keywords()
+  expect_true(nrow(kw$taxonomy) >= 40)
+  expect_true(nrow(kw$domain_keywords) >= 350)
+  expect_true(nrow(kw$clause_intent_keywords) >= 140)
+  expect_false(any(grepl(";", kw$domain_keywords$keyword, fixed = TRUE)))
+  expect_false(any(grepl("[\r\n]", kw$domain_keywords$keyword)))
+})
+
+test_that("Word-boundary matching prevents substring false positives and cross-axis collisions", {
+  kw <- load_and_validate_keywords()
+  dom_enriched <- merge(
+    kw$domain_keywords,
+    unique(kw$taxonomy[, .(activity_l2, management_domain, activity_l1)]),
+    by = c("activity_l2", "management_domain"),
+    all.x = TRUE
+  )
+  iucn_kw <- dom_enriched[keyword_list == "iucn_l2"]
+  sal_kw <- dom_enriched[keyword_list == "salmon_scope"]
+  ct_kw <- kw$clause_intent_keywords[source_group == "clause_type"]
+
+  test_texts <- c(
+    "A person who harvested salmon must report the catch.",
+    "A person shall not fish and must not cause damage to habitat.",
+    "The operator must determine whether pesticide runoff affects water quality."
+  )
+  ids <- 1:3
+
+  m_iucn <- match_keyword_table(test_texts, ids, iucn_kw, "IUCN", "activity_l2", "paragraph")
+  m_sal  <- match_keyword_table(test_texts, ids, sal_kw, "Salmon Scope", NULL, "paragraph")
+  m_ct   <- match_keyword_table(test_texts, ids, ct_kw, "Clause Type", "category", "paragraph")
+
+  # 1. "harvested salmon" matches BOTH Fisheries (5.4) AND 1 - Salmon
+  expect_true("5.4 Fishing, Harvesting & Controlling Aquatic Species" %in% m_iucn[paragraph_id == 1]$label_value)
+  expect_true("salmon" %in% m_sal[paragraph_id == 1]$keyword)
+
+  # 2. "shall" / "must not" in #2 triggers Restrictions & Prohibitions ONLY, NOT Instruction
+  expect_true("Restrictions & Prohibitions" %in% m_ct[paragraph_id == 2]$label_value)
+  expect_false("Instruction" %in% m_ct[paragraph_id == 2]$label_value)
+
+  # 3. "damage" does NOT match "dam"
+  expect_false("dam" %in% m_iucn[paragraph_id == 2]$keyword)
+
+  # 4. "determine" does NOT match "mine"; "pesticide" matches 9.1 ONLY, NOT 8.2 "pest"
+  expect_false("mine" %in% m_iucn[paragraph_id == 3]$keyword)
+  expect_false("pest" %in% m_iucn[paragraph_id == 3]$keyword)
+  expect_true("9.1 Water-Borne & Other Effluent Pollution" %in% m_iucn[paragraph_id == 3]$label_value)
+})
+
+test_that("Federal XML parser extracts Fisheries Act s.29, SOR-93-54 EnablingAuthority, and SOR-2019-320", {
+  repo_dir <- here("data", "raw_xml", "federal_repo")
+  skip_if_not(dir.exists(file.path(repo_dir, "eng")), "Federal XML repo not cloned")
+
+  f14_path <- file.path(repo_dir, "eng", "acts", "F-14.xml")
+  f14 <- parse_federal_xml(f14_path, 1L)
+  s29 <- f14$paragraphs[Section == "29"]
+  expect_true(nrow(s29) >= 3)
+  expect_true(any(s29$paragraph_label == "(a)"))
+  expect_true(any(s29$paragraph_label == "(b)"))
+  expect_true(nrow(f14$definitions) >= 10)
+
+  sor_path <- file.path(repo_dir, "eng", "regulations", "SOR-93-54.xml")
+  sor_meta <- parse_federal_metadata(sor_path)
+  expect_equal(sor_meta$enabling_act_id, "F-14")
+  sor_parsed <- parse_federal_xml(sor_path, 2L)
+  expect_true(nrow(sor_parsed$paragraphs) > 50)
+
+  ord_path <- file.path(repo_dir, "eng", "regulations", "SOR-2019-320.xml")
+  ord_parsed <- parse_federal_xml(ord_path, 3L)
+  expect_true(nrow(ord_parsed$paragraphs) > 5)
+
+  tox_path <- file.path(repo_dir, "eng", "regulations", "SOR-2025-270.xml")
+  tox_parsed <- parse_federal_xml(tox_path, 4L)
+  expect_true(nrow(tox_parsed$paragraphs) > 20)
+
+  tdg_path <- file.path(repo_dir, "eng", "regulations", "SOR-2001-286.xml")
+  tdg_parsed <- parse_federal_xml(tdg_path, 5L)
+  expect_true(nrow(tdg_parsed$paragraphs) > 5000)
+})
+
+test_that("Actionable clause negation guard excludes must not / shall not from mandatory", {
+  disc_dt <- data.table(keyword = c("must", "shall", "may"), type = c("mandatory", "mandatory", "discretionary"))
+  expect_true(is.na(extract_discretion_type("The Minister must not issue a permit.", disc_dt)))
+  expect_true(is.na(extract_discretion_type("A fisheries officer shall not seize gear.", disc_dt)))
+  expect_equal(extract_discretion_type("The Minister must issue a permit.", disc_dt), "mandatory")
+  expect_equal(extract_discretion_type("The Minister may issue a permit.", disc_dt), "discretionary")
+})
+
+test_that("BC CiviX XML parser extracts single-doc, regulation, and multi-part statutes", {
+  bc_dir <- here("data", "raw_xml", "provincial")
+  skip_if_not(file.exists(file.path(bc_dir, "14015.xml")), "BC XML files not fetched yet")
+
+  wsa <- parse_bc_xml(file.path(bc_dir, "14015.xml"), 1L)
+  expect_true(nrow(wsa$paragraphs) > 100)
+  expect_true(nrow(wsa$definitions) >= 10)
+
+  fppr <- parse_bc_xml(file.path(bc_dir, "14_2004.xml"), 2L)
+  expect_true(nrow(fppr$paragraphs) > 100)
+
+  ema_parts <- sort(list.files(file.path(bc_dir, "03053"), pattern = "\\.xml$", full.names = TRUE))
+  expect_true(length(ema_parts) >= 5)
+  ema <- parse_bc_xml(ema_parts, 3L)
+  expect_true(nrow(ema$paragraphs) > 500)
+
+  cc_parts <- sort(list.files(file.path(bc_dir, "1237548975"), pattern = "\\.xml$", full.names = TRUE))
+  expect_true(length(cc_parts) >= 5)
+  cc <- parse_bc_xml(cc_parts, 4L)
+  expect_true(nrow(cc$paragraphs) > 500)
+
+  if (dir.exists(file.path(bc_dir, "180_90_00"))) {
+    pcra_parts <- sort(list.files(file.path(bc_dir, "180_90_00"), pattern = "\\.xml$", full.names = TRUE))
+    expect_true(length(pcra_parts) >= 1)
+    pcra <- parse_bc_xml(pcra_parts, 5L)
+    expect_true(nrow(pcra$paragraphs) > 10)
+  }
+})
