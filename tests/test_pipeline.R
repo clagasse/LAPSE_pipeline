@@ -20,6 +20,7 @@ source(here("R", "parse_federal_xml.R"))
 source(here("R", "parse_bc_xml.R"))
 source(here("03_database_labels.R"))
 source(here("05_actionable_clauses.R"))
+source(here("00a_screen_federal_statutes.R"))
 
 test_that("Tidy keyword schema validates with zero errors", {
   kw <- load_and_validate_keywords()
@@ -136,4 +137,21 @@ test_that("BC CiviX XML parser extracts single-doc, regulation, and multi-part s
     pcra <- parse_bc_xml(pcra_parts, 5L)
     expect_true(nrow(pcra$paragraphs) > 10)
   }
+})
+
+test_that("Federal screening detects non-BC regions, repealed statutes, and operative text", {
+  expect_true(is_non_bc_regional_title("Atlantic Fishery Regulations, 1985"))
+  expect_true(is_non_bc_regional_title("Ontario Fishery Regulations, 2007"))
+  expect_false(is_non_bc_regional_title("Pacific Fishery Regulations, 1993"))
+
+  repo_dir <- here("data", "raw_xml", "federal_repo")
+  skip_if_not(dir.exists(file.path(repo_dir, "eng")), "Federal XML repo not cloned")
+
+  f14_rec <- extract_federal_screen_record(file.path(repo_dir, "eng", "acts", "F-14.xml"), "Act")
+  expect_false(f14_rec$is_repealed)
+  expect_true(nzchar(f14_rec$operative_text))
+
+  rep_rec <- extract_federal_screen_record(file.path(repo_dir, "eng", "regulations", "SOR-2012-285.xml"), "Regulations")
+  expect_true(rep_rec$is_repealed)
+  expect_equal(rep_rec$operative_text, "")
 })
