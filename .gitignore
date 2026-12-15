@@ -6,6 +6,7 @@
 # Ignore legislation database and HTML/XML files
 output/legislation.db
 output/federal_screening_full.csv
+output/bc_screening_full.csv
 data/legislation_html/
 data/raw_xml/
 data/*.xlsx

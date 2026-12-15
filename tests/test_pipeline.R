@@ -21,6 +21,7 @@ source(here("R", "parse_bc_xml.R"))
 source(here("03_database_labels.R"))
 source(here("05_actionable_clauses.R"))
 source(here("00a_screen_federal_statutes.R"))
+source(here("00b_screen_bc_statutes.R"))
 
 test_that("Tidy keyword schema validates with zero errors", {
   kw <- load_and_validate_keywords()
@@ -198,5 +199,55 @@ test_that("Toponym scrubbing, out-of-scope classification, and screening outputs
     expect_equal(nrow(inc_stage14), 0L)
     expect_true(file.exists(doc_path))
     expect_true(file.info(doc_path)$size > 500)
+  }
+})
+
+test_that("BC screening family classifier and outputs validate cleanly", {
+  oos <- classify_bc_out_of_scope_family(c(
+    "Provincial Sales Tax Act",
+    "Family Law Act",
+    "Hospital Act",
+    "School Act",
+    "Residential Tenancy Act",
+    "Employment Standards Act",
+    "Liquor Control and Licensing Act",
+    "Water Sustainability Act",
+    "Environmental Management Act",
+    "Forest and Range Practices Act",
+    "Community Charter",
+    "Assessment Act",
+    "Professional Governance Act",
+    "Fishing Collective Bargaining Act",
+    "Public Health Act",
+    "Off-Road Vehicle Act",
+    "Wildlife Act"
+  ))
+
+  expect_equal(oos$oos_family[1], "Out-of-Scope: Provincial Taxation, Revenue, Finance & Pensions")
+  expect_equal(oos$oos_family[2], "Out-of-Scope: Courts, Civil/Family Law, Estates & Policing")
+  expect_equal(oos$oos_family[3], "Out-of-Scope: Health Care, Hospitals & Social Services")
+  expect_equal(oos$oos_family[4], "Out-of-Scope: Education, Universities & Non-Resource Professions")
+  expect_equal(oos$oos_family[5], "Out-of-Scope: Business, Corporations, Strata, Tenancy & Motor Vehicles")
+  expect_equal(oos$oos_family[6], "Out-of-Scope: Labour, Employment, Workers Compensation & Public Service")
+  expect_equal(oos$oos_family[7], "Out-of-Scope: Liquor, Cannabis, Gaming, Elections & Legislature")
+  expect_true(all(nzchar(oos$matched_exclusion_term[1:7])))
+  expect_true(all(is.na(oos$oos_family[8:17])))
+
+  bc_sum_path <- here("output", "appendix_bc_screening_summary.csv")
+  bc_skip_path <- here("output", "appendix_bc_screening_skipped.csv")
+  bc_full_path <- here("output", "bc_screening_full.csv")
+  bc_doc_path <- here("output", "appendix_bc_screening_rules.md")
+  if (file.exists(bc_sum_path) && file.exists(bc_full_path) && file.exists(bc_skip_path)) {
+    sum_dt <- fread(bc_sum_path)
+    full_dt <- fread(bc_full_path)
+    skip_dt <- fread(bc_skip_path)
+    expect_equal(sum(sum_dt$n_statutes), nrow(full_dt))
+    inc_stage12 <- full_dt[manifest_status == "included" & screening_stage != "Stage 3 - Keyword & Density Screen"]
+    expect_equal(nrow(inc_stage12), 0L)
+    expect_equal(nrow(skip_dt), nrow(full_dt[screening_stage %in% c("Stage 1 - Statutory Status", "Stage 2 - Provincial Statutory Family")]))
+    expect_true(all(nzchar(skip_dt$exclusion_category)))
+    expect_true(all(nzchar(skip_dt$matched_exclusion_term)))
+    expect_true(file.exists(bc_doc_path))
+    expect_true(file.info(bc_doc_path)$size > 500)
   }
 })
