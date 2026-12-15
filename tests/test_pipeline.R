@@ -142,7 +142,14 @@ test_that("BC CiviX XML parser extracts single-doc, regulation, and multi-part s
 test_that("Federal screening detects non-BC regions, repealed statutes, and operative text", {
   expect_true(is_non_bc_regional_title("Atlantic Fishery Regulations, 1985"))
   expect_true(is_non_bc_regional_title("Ontario Fishery Regulations, 2007"))
+  expect_true(is_non_bc_regional_title("Gilbert Bay Marine Protected Area Regulations"))
+  expect_true(is_non_bc_regional_title("Wood Buffalo National Park Game Regulations"))
+  expect_true(is_non_bc_regional_title(
+    "Assessable Activities, Exceptions and Executive Committee Projects Regulations",
+    "Yukon Environmental and Socio-economic Assessment Act"
+  ))
   expect_false(is_non_bc_regional_title("Pacific Fishery Regulations, 1993"))
+  expect_false(is_non_bc_regional_title("Hecate Strait and Queen Charlotte Sound Glass Sponge Reefs Marine Protected Areas Regulations"))
 
   repo_dir <- here("data", "raw_xml", "federal_repo")
   skip_if_not(dir.exists(file.path(repo_dir, "eng")), "Federal XML repo not cloned")
@@ -154,4 +161,42 @@ test_that("Federal screening detects non-BC regions, repealed statutes, and oper
   rep_rec <- extract_federal_screen_record(file.path(repo_dir, "eng", "regulations", "SOR-2012-285.xml"), "Regulations")
   expect_true(rep_rec$is_repealed)
   expect_equal(rep_rec$operative_text, "")
+})
+
+test_that("Toponym scrubbing, out-of-scope classification, and screening outputs validate", {
+  scrubbed <- scrub_salmon_toponyms(c(
+    "near Salmon Arm and Salmon Cove for chinook salmon",
+    "Little Salmon/Carmacks and Chum Creek reserve",
+    "chum salmon spawning in the Fraser River"
+  ))
+  expect_false(grepl("salmon arm", scrubbed[1], ignore.case = TRUE))
+  expect_false(grepl("salmon cove", scrubbed[1], ignore.case = TRUE))
+  expect_true(grepl("chinook salmon", scrubbed[1], ignore.case = TRUE))
+  expect_false(grepl("little salmon", scrubbed[2], ignore.case = TRUE))
+  expect_false(grepl("chum creek", scrubbed[2], ignore.case = TRUE))
+  expect_true(grepl("chum salmon", scrubbed[3], ignore.case = TRUE))
+
+  expect_equal(classify_out_of_scope_family("Income Tax Act"), "Out-of-Scope: Fiscal, Tax, Banking & Corporate Finance")
+  expect_equal(classify_out_of_scope_family("Criminal Code"), "Out-of-Scope: Justice, Security, Defence, Electoral & General Admin")
+  expect_equal(classify_out_of_scope_family("Carriages and Strollers Regulations"), "Out-of-Scope: Aviation, Vehicles, Workplace Safety, Food & Consumer Products")
+  expect_equal(classify_out_of_scope_family("Clean Fuel Regulations"), "Out-of-Scope: Atmospheric Emissions & Climate Pricing (Non-Aquatic)")
+  expect_equal(classify_out_of_scope_family("Life Saving Equipment Regulations"), "Out-of-Scope: Vessel Safety, Crewing & Marine Commerce")
+
+  expect_true(is.na(classify_out_of_scope_family("Fisheries Act")))
+  expect_true(is.na(classify_out_of_scope_family("Health of Animals Regulations")))
+  expect_true(is.na(classify_out_of_scope_family("Contraventions Regulations")))
+  expect_true(is.na(classify_out_of_scope_family("Tang.\u0262wan - \u1e25a\u010dx\u02b7iqak - Tsigis Marine Protected Area Regulations")))
+
+  sum_path <- here("output", "appendix_federal_screening_summary.csv")
+  full_path <- here("output", "federal_screening_full.csv")
+  doc_path <- here("output", "appendix_federal_screening_rules.md")
+  if (file.exists(sum_path) && file.exists(full_path)) {
+    sum_dt <- fread(sum_path)
+    full_dt <- fread(full_path)
+    expect_equal(sum(sum_dt$n_statutes), nrow(full_dt))
+    inc_stage14 <- full_dt[manifest_status == "included" & screening_stage != "Stage 5 - Keyword & Density Screen"]
+    expect_equal(nrow(inc_stage14), 0L)
+    expect_true(file.exists(doc_path))
+    expect_true(file.info(doc_path)$size > 500)
+  }
 })
