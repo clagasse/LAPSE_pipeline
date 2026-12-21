@@ -97,31 +97,62 @@ run_csv_outputs <- function() {
 
   extra_labels <- labels[, .(
     scope = paste(unique(scope[!is.na(scope)]), collapse = "; "),
-    h_category = paste(unique(h_category[!is.na(h_category)]), collapse = "; ")
+    h_category = paste(unique(h_category[!is.na(h_category)]), collapse = "; "),
+    label_sources = paste(unique(match_source[!is.na(match_source)]), collapse = "; ")
   ), by = paragraph_id]
   extra_labels[scope == "", scope := NA_character_]
   extra_labels[h_category == "", h_category := NA_character_]
+  extra_labels[label_sources == "", label_sources := NA_character_]
+
+  deontic_labels <- labels[label_type == "Deontic", .(
+    deontic_modality = paste(unique(label_value[!is.na(label_value)]), collapse = "; ")
+  ), by = paragraph_id]
+  deontic_labels[deontic_modality == "", deontic_modality := NA_character_]
+
+  eco_labels <- labels[label_type == "Ecosystem Realm", .(
+    ecosystem_realm = paste(sort(unique(label_value[!is.na(label_value)])), collapse = "; ")
+  ), by = paragraph_id]
+  eco_labels[ecosystem_realm == "", ecosystem_realm := NA_character_]
+
+  scale_labels <- labels[label_type == "Spatial Scale", .(
+    spatial_scale = paste(sort(unique(label_value[!is.na(label_value)])), collapse = "; ")
+  ), by = paragraph_id]
+  scale_labels[spatial_scale == "", spatial_scale := NA_character_]
 
   full_data <- copy(paragraphs)
   full_data <- merge(full_data, mgmt_domain_labels, by = "paragraph_id", all.x = TRUE)
   full_data <- merge(full_data, clause_type_labels, by = "paragraph_id", all.x = TRUE)
   full_data <- merge(full_data, iucn_labels, by = "paragraph_id", all.x = TRUE)
   full_data <- merge(full_data, extra_labels, by = "paragraph_id", all.x = TRUE)
+  full_data <- merge(full_data, deontic_labels, by = "paragraph_id", all.x = TRUE)
+  full_data <- merge(full_data, eco_labels, by = "paragraph_id", all.x = TRUE)
+  full_data <- merge(full_data, scale_labels, by = "paragraph_id", all.x = TRUE)
 
   if ("actionable_clauses" %in% dbListTables(conn)) {
     ac <- as.data.table(dbReadTable(conn, "actionable_clauses"))
     setnames(ac, names(ac), tolower(names(ac)))
-    ac <- ac[, intersect(c("paragraph_id", "actionable_type", "responsible_official", "discretion_type"), names(ac)), with = FALSE]
+    ac <- ac[, intersect(c(
+      "paragraph_id", "actionable_type", "responsible_official", "discretion_type",
+      "igt_statement_type", "has_condition", "has_or_else", "context_source"
+    ), names(ac)), with = FALSE]
     full_data <- merge(full_data, ac, by = "paragraph_id", all.x = TRUE)
   } else {
-    full_data[, `:=`(actionable_type = NA_character_, responsible_official = NA_character_, discretion_type = NA_character_)]
+    full_data[, `:=`(
+      actionable_type = NA_character_, responsible_official = NA_character_,
+      discretion_type = NA_character_, igt_statement_type = NA_character_,
+      has_condition = NA, has_or_else = NA, context_source = NA_character_
+    )]
   }
 
   desired_para_cols <- c(
     "paragraph_id", "legislation_id", "section", "heading", "paragraph",
     "management_domain", "mgmt_d_keyword", "clause_type", "clause_type_keyword",
     "actionable_type", "responsible_official", "discretion_type",
-    "iucn_l2", "scope", "h_category", "element_type"
+    "iucn_l2", "scope", "h_category", "element_type",
+    "parent_paragraph_id", "root_paragraph_id", "clause_depth",
+    "deontic_modality", "ecosystem_realm", "spatial_scale",
+    "igt_statement_type", "has_condition", "has_or_else", "context_source",
+    "label_sources"
   )
   full_data <- full_data[, intersect(desired_para_cols, names(full_data)), with = FALSE]
   setkey(full_data, paragraph_id)
@@ -140,19 +171,35 @@ run_csv_outputs <- function() {
       all.x = TRUE
     )
     dom_appendix <- dom_merged[, .(
-      keywords = paste(sort(unique(keyword)), collapse = "; ")
+      keywords = paste(sort(unique(keyword)), collapse = "; "),
+      exclude_patterns = paste(sort(unique(exclude_pattern[!is.na(exclude_pattern) & nzchar(exclude_pattern)])), collapse = " | ")
     ), by = .(keyword_list, threat_category, management_domain, activity_l1, activity_l2, scope, h_category)]
+    dom_appendix[exclude_patterns == "", exclude_patterns := NA_character_]
     setorder(dom_appendix, keyword_list, management_domain, activity_l2, na.last = TRUE)
     fwrite(dom_appendix, file.path(output_dir, "LAPSE_keywords_appendix.csv"), quote = TRUE, na = "")
   }
 
   if ("clause_intent_keywords" %in% dbListTables(conn)) {
     int_kw <- as.data.table(dbReadTable(conn, "clause_intent_keywords"))
+    if (!"igt_component" %in% names(int_kw)) int_kw[, igt_component := NA_character_]
     int_appendix <- int_kw[, .(
-      keywords = paste(sort(unique(keyword)), collapse = "; ")
-    ), by = .(source_group, category, subtype)]
+      keywords = paste(sort(unique(keyword)), collapse = "; "),
+      exclude_patterns = paste(sort(unique(exclude_pattern[!is.na(exclude_pattern) & nzchar(exclude_pattern)])), collapse = " | ")
+    ), by = .(source_group, category, subtype, igt_component)]
+    int_appendix[exclude_patterns == "", exclude_patterns := NA_character_]
     setorder(int_appendix, source_group, category, subtype, na.last = TRUE)
     fwrite(int_appendix, file.path(output_dir, "LAPSE_clause_intent_appendix.csv"), quote = TRUE, na = "")
+  }
+
+  if ("ecosystem_realm_keywords" %in% dbListTables(conn)) {
+    eco_kw <- as.data.table(dbReadTable(conn, "ecosystem_realm_keywords"))
+    eco_appendix <- eco_kw[, .(
+      keywords = paste(sort(unique(keyword)), collapse = "; "),
+      exclude_patterns = paste(sort(unique(exclude_pattern[!is.na(exclude_pattern) & nzchar(exclude_pattern)])), collapse = " | ")
+    ), by = .(ecosystem_realm, spatial_scale)]
+    eco_appendix[exclude_patterns == "", exclude_patterns := NA_character_]
+    setorder(eco_appendix, ecosystem_realm, spatial_scale)
+    fwrite(eco_appendix, file.path(output_dir, "LAPSE_ecosystem_realm_appendix.csv"), quote = TRUE, na = "")
   }
 
   cat(sprintf("Exported legislation_output.csv (%d rows), paragraph_output.csv (%d rows), and appendix CSVs.\n",

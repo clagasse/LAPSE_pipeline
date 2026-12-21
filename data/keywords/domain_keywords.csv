@@ -1,15 +1,15 @@
 keyword,keyword_list,activity_l2,management_domain,scope,h_category,exclude_pattern
 habitat protection,governance,0.1 Restoration and remediation,Restoration,3 - Habitat,habitat,
-reclaim,governance,0.1 Restoration and remediation,Restoration,3 - Habitat,habitat,
+reclaim,governance,0.1 Restoration and remediation,Restoration,3 - Habitat,habitat,\breclaim\s+(any\s+|the\s+)?(cargo|goods|property|vessel|money|deposit)\b
 reclamation,governance,0.1 Restoration and remediation,Restoration,3 - Habitat,habitat,
-rehabilitate,governance,0.1 Restoration and remediation,Restoration,3 - Habitat,habitat,
+rehabilitate,governance,0.1 Restoration and remediation,Restoration,3 - Habitat,habitat,\brehabilitate\s+(the\s+|an?\s+)?(offender|person|accused|youth|prisoner)\b
 rehabilitated,governance,0.1 Restoration and remediation,Restoration,3 - Habitat,habitat,
 remediation,governance,0.1 Restoration and remediation,Restoration,3 - Habitat,habitat,
 restoration,governance,0.1 Restoration and remediation,Restoration,3 - Habitat,habitat,
-restore,governance,0.1 Restoration and remediation,Restoration,3 - Habitat,habitat,
-restored,governance,0.1 Restoration and remediation,Restoration,3 - Habitat,habitat,
+restore,governance,0.1 Restoration and remediation,Restoration,3 - Habitat,habitat,\brestore\s+(a\s+|the\s+|any\s+)?(licence|license|permit|privilege|right|registration|certificate|status|person|possession|name|order|power|authority|claim|entry|register)\b
+restored,governance,0.1 Restoration and remediation,Restoration,3 - Habitat,habitat,\brestored\s+(to\s+(the\s+|a\s+|any\s+)?(person|owner|possession|register|licence|license|permit|privilege|right|status|office|applicant|claimant|holder)|by\s+this)\b
 environmental emergency,governance,0.1 Restoration and remediation,Restoration,3 - Habitat,habitat,
-offset,governance,0.1 Restoration and remediation,Restoration,3 - Habitat,habitat,
+offset,governance,0.1 Restoration and remediation,Restoration,3 - Habitat,habitat,\boffset\s+(a\s+|the\s+|any\s+)?(cost|costs|fee|fees|debt|tax|amount|emission|emissions|carbon|greenhouse|liability|payment|reduction|loss\s+of\s+revenue|penalty)\b
 conservancies,governance,0.2 Habitat designation and protection,Spatial Designation,3 - Habitat,habitat,
 conservancy,governance,0.2 Habitat designation and protection,Spatial Designation,3 - Habitat,habitat,
 conservation area,governance,0.2 Habitat designation and protection,Spatial Designation,3 - Habitat,habitat,
@@ -73,7 +73,7 @@ death of fish,governance,0.3 Biodiversity and species assessment,Species Status 
 marina,iucn_l2,1.3 Recreation & Tourism Areas,Water Use and Watercourse Modifications,3 - Habitat,habitat,
 pier,iucn_l2,1.3 Recreation & Tourism Areas,Water Use and Watercourse Modifications,3 - Habitat,habitat,
 harbour,iucn_l2,1.3 Recreation & Tourism Areas,Water Use and Watercourse Modifications,3 - Habitat,habitat,
-dock,iucn_l2,1.3 Recreation & Tourism Areas,Water Use and Watercourse Modifications,3 - Habitat,habitat,
+dock,iucn_l2,1.3 Recreation & Tourism Areas,Water Use and Watercourse Modifications,3 - Habitat,habitat,\bloading\s+dock\b|\bin\s+the\s+dock\b
 avalanche,iucn_l2,10.1 Geological Events,Climate Change and Natural Disasters,3 - Habitat,habitat,
 landslide,iucn_l2,10.1 Geological Events,Climate Change and Natural Disasters,3 - Habitat,habitat,
 landslides,iucn_l2,10.1 Geological Events,Climate Change and Natural Disasters,3 - Habitat,habitat,
@@ -111,15 +111,15 @@ energy resource activity,iucn_l2,3.1 Oil & Gas Exploration & Extraction,Mining a
 natural gas,iucn_l2,3.1 Oil & Gas Exploration & Extraction,Mining and Energy,3 - Habitat,habitat,
 petroleum,iucn_l2,3.1 Oil & Gas Exploration & Extraction,Mining and Energy,3 - Habitat,habitat,
 mercury,iucn_l2,3.2 Mining & Quarrying,Mining and Energy,3 - Habitat,habitat,
-mine,iucn_l2,3.2 Mining & Quarrying,Mining and Energy,3 - Habitat,habitat,
+mine,iucn_l2,3.2 Mining & Quarrying,Mining and Energy,3 - Habitat,habitat,\b(of|is|was|not)\s+mine\b|\b(land|naval|sea)\s+mine\b
 mining,iucn_l2,3.2 Mining & Quarrying,Mining and Energy,3 - Habitat,habitat,
 placer,iucn_l2,3.2 Mining & Quarrying,Mining and Energy,3 - Habitat,habitat,
-quarry,iucn_l2,3.2 Mining & Quarrying,Mining and Energy,3 - Habitat,habitat,
+quarry,iucn_l2,3.2 Mining & Quarrying,Mining and Energy,3 - Habitat,habitat,\bquarry\s+(point|bay|rock|creek|lake|island|road)\b
 mineral claim,iucn_l2,3.2 Mining & Quarrying,Mining and Energy,3 - Habitat,habitat,
 solar,iucn_l2,3.3 Renewable Energy,Mining and Energy,3 - Habitat,habitat,
 wind power,iucn_l2,3.3 Renewable Energy,Mining and Energy,3 - Habitat,habitat,
 access roads,iucn_l2,"4.1 Roads, Trails & Railroads",Transportation Infrastructure,3 - Habitat,habitat,
-bridge,iucn_l2,"4.1 Roads, Trails & Railroads",Transportation Infrastructure,3 - Habitat,habitat,
+bridge,iucn_l2,"4.1 Roads, Trails & Railroads",Transportation Infrastructure,3 - Habitat,habitat,\b(navigation|navigating|wheelhouse|ship|vessel|flying|command)\s+bridge\b|\bbridge\s+(watch|wings?|console|officers?|equipment)\b
 bridges,iucn_l2,"4.1 Roads, Trails & Railroads",Transportation Infrastructure,3 - Habitat,habitat,
 causeway,iucn_l2,"4.1 Roads, Trails & Railroads",Transportation Infrastructure,3 - Habitat,habitat,
 construct a road,iucn_l2,"4.1 Roads, Trails & Railroads",Transportation Infrastructure,3 - Habitat,habitat,
@@ -165,7 +165,7 @@ angling,iucn_l2,"5.4 Fishing, Harvesting & Controlling Aquatic Species",Fisherie
 any fish,iucn_l2,"5.4 Fishing, Harvesting & Controlling Aquatic Species",Fisheries,2 - Fish,harvest,
 barbless,iucn_l2,"5.4 Fishing, Harvesting & Controlling Aquatic Species",Fisheries,2 - Fish,harvest,
 barbs,iucn_l2,"5.4 Fishing, Harvesting & Controlling Aquatic Species",Fisheries,2 - Fish,harvest,
-canning,iucn_l2,"5.4 Fishing, Harvesting & Controlling Aquatic Species",Fisheries,2 - Fish,harvest,
+canning,iucn_l2,"5.4 Fishing, Harvesting & Controlling Aquatic Species",Fisheries,2 - Fish,harvest,\b(fruit|fruits|vegetable|vegetables|meat|agricultural)\s+(by\s+|and\s+|or\s+)?canning\b
 catch and retain,iucn_l2,"5.4 Fishing, Harvesting & Controlling Aquatic Species",Fisheries,2 - Fish,harvest,
 catch registry,iucn_l2,"5.4 Fishing, Harvesting & Controlling Aquatic Species",Fisheries,2 - Fish,harvest,
 catching fish,iucn_l2,"5.4 Fishing, Harvesting & Controlling Aquatic Species",Fisheries,2 - Fish,harvest,
@@ -220,7 +220,7 @@ possess fish,iucn_l2,"5.4 Fishing, Harvesting & Controlling Aquatic Species",Fis
 receive salmon,iucn_l2,"5.4 Fishing, Harvesting & Controlling Aquatic Species",Fisheries,2 - Fish,harvest,
 receives salmon,iucn_l2,"5.4 Fishing, Harvesting & Controlling Aquatic Species",Fisheries,2 - Fish,harvest,
 ring net,iucn_l2,"5.4 Fishing, Harvesting & Controlling Aquatic Species",Fisheries,2 - Fish,harvest,
-roe,iucn_l2,"5.4 Fishing, Harvesting & Controlling Aquatic Species",Fisheries,2 - Fish,harvest,
+roe,iucn_l2,"5.4 Fishing, Harvesting & Controlling Aquatic Species",Fisheries,2 - Fish,harvest,\brichard\s+roe\b
 salmon tag,iucn_l2,"5.4 Fishing, Harvesting & Controlling Aquatic Species",Fisheries,2 - Fish,harvest,
 seine,iucn_l2,"5.4 Fishing, Harvesting & Controlling Aquatic Species",Fisheries,2 - Fish,harvest,
 set gear,iucn_l2,"5.4 Fishing, Harvesting & Controlling Aquatic Species",Fisheries,2 - Fish,harvest,
@@ -258,12 +258,12 @@ catch basin,iucn_l2,7.2 Dams & Water Management / Use,Water Use and Watercourse 
 catchment,iucn_l2,7.2 Dams & Water Management / Use,Water Use and Watercourse Modifications,3 - Habitat,hydro,
 channelization,iucn_l2,7.2 Dams & Water Management / Use,Water Use and Watercourse Modifications,3 - Habitat,hydro,
 culvert,iucn_l2,7.2 Dams & Water Management / Use,Water Use and Watercourse Modifications,3 - Habitat,hydro,
-dam,iucn_l2,7.2 Dams & Water Management / Use,Water Use and Watercourse Modifications,3 - Habitat,hydro,
+dam,iucn_l2,7.2 Dams & Water Management / Use,Water Use and Watercourse Modifications,3 - Habitat,hydro,\bbeaver\s+dam\b
 dams,iucn_l2,7.2 Dams & Water Management / Use,Water Use and Watercourse Modifications,3 - Habitat,hydro,
 dike,iucn_l2,7.2 Dams & Water Management / Use,Water Use and Watercourse Modifications,3 - Habitat,hydro,
 dikes,iucn_l2,7.2 Dams & Water Management / Use,Water Use and Watercourse Modifications,3 - Habitat,hydro,
 diking,iucn_l2,7.2 Dams & Water Management / Use,Water Use and Watercourse Modifications,3 - Habitat,hydro,
-diversion,iucn_l2,7.2 Dams & Water Management / Use,Water Use and Watercourse Modifications,3 - Habitat,hydro,
+diversion,iucn_l2,7.2 Dams & Water Management / Use,Water Use and Watercourse Modifications,3 - Habitat,hydro,\bdiversion\s+of\s+(a\s+|the\s+|any\s+)?(traffic|funds|money|revenue|shipment|waste|garbage|recycl\w*|refuse|oil|gas|cargo|aircraft|vessel|public\s+funds|sewage|wastewater)\b
 dyke,iucn_l2,7.2 Dams & Water Management / Use,Water Use and Watercourse Modifications,3 - Habitat,hydro,
 dykes,iucn_l2,7.2 Dams & Water Management / Use,Water Use and Watercourse Modifications,3 - Habitat,hydro,
 fish barrier,iucn_l2,7.2 Dams & Water Management / Use,Water Use and Watercourse Modifications,3 - Habitat,hydro,
@@ -314,19 +314,19 @@ exotic,iucn_l2,8.1 Invasive Non-Native / Alien Species,Invasive or Problematic S
 feral,iucn_l2,8.1 Invasive Non-Native / Alien Species,Invasive or Problematic Species and Disease,3 - Habitat,habitat,
 introduced species,iucn_l2,8.1 Invasive Non-Native / Alien Species,Invasive or Problematic Species and Disease,3 - Habitat,habitat,
 invasive species,iucn_l2,8.1 Invasive Non-Native / Alien Species,Invasive or Problematic Species and Disease,3 - Habitat,habitat,
-mussel,iucn_l2,8.1 Invasive Non-Native / Alien Species,Invasive or Problematic Species and Disease,3 - Habitat,habitat,
+mussel,iucn_l2,8.1 Invasive Non-Native / Alien Species,Invasive or Problematic Species and Disease,3 - Habitat,habitat,\bmussel\s+(inlet|bay|point|creek|island|rock)\b
 non native,iucn_l2,8.1 Invasive Non-Native / Alien Species,Invasive or Problematic Species and Disease,3 - Habitat,habitat,
 nonferal,iucn_l2,8.1 Invasive Non-Native / Alien Species,Invasive or Problematic Species and Disease,3 - Habitat,habitat,
 ballast,iucn_l2,8.1 Invasive Non-Native / Alien Species,Invasive or Problematic Species and Disease,3 - Habitat,habitat,
-algae,iucn_l2,8.2 Problematic Native Species,Invasive or Problematic Species and Disease,3 - Habitat,habitat,
-pest,iucn_l2,8.2 Problematic Native Species,Invasive or Problematic Species and Disease,3 - Habitat,habitat,
+algae,iucn_l2,8.2 Problematic Native Species,Invasive or Problematic Species and Disease,3 - Habitat,habitat,\b(brown|red|green|detached|benthic)\s+algae\b
+pest,iucn_l2,8.2 Problematic Native Species,Invasive or Problematic Species and Disease,3 - Habitat,habitat,\bpest\s+control\s+products?\b|\bintegrated\s+pest\s+management\b|\bpest\s+management\s+(act|regulation|regulations|regulatory|plan|plans|agency)\b
 problematic species,iucn_l2,8.2 Problematic Native Species,Invasive or Problematic Species and Disease,3 - Habitat,habitat,
 nuisance seal,iucn_l2,8.2 Problematic Native Species,Invasive or Problematic Species and Disease,3 - Habitat,habitat,
 genetically modified,iucn_l2,8.3 Introduced Genetic Material,Aquaculture and Hatcheries,2 - Fish,hatcheries,
 genetic material,iucn_l2,8.3 Introduced Genetic Material,Aquaculture and Hatcheries,2 - Fish,hatcheries,
 genetic characteristics,iucn_l2,8.3 Introduced Genetic Material,Aquaculture and Hatcheries,2 - Fish,hatcheries,
 bacterial kidney disease,iucn_l2,8.4 Pathogens,Invasive or Problematic Species and Disease,2 - Fish,hatcheries,
-outbreak,iucn_l2,8.4 Pathogens,Invasive or Problematic Species and Disease,2 - Fish,hatcheries,
+outbreak,iucn_l2,8.4 Pathogens,Invasive or Problematic Species and Disease,2 - Fish,hatcheries,\b(livestock|poultry|cattle|fire|war)\s+(disease\s+)?outbreak\b
 parasite,iucn_l2,8.4 Pathogens,Invasive or Problematic Species and Disease,2 - Fish,hatcheries,
 parasites,iucn_l2,8.4 Pathogens,Invasive or Problematic Species and Disease,2 - Fish,hatcheries,
 pathogen,iucn_l2,8.4 Pathogens,Invasive or Problematic Species and Disease,2 - Fish,hatcheries,
@@ -335,7 +335,7 @@ salmon anaemia,iucn_l2,8.4 Pathogens,Invasive or Problematic Species and Disease
 whirling disease,iucn_l2,8.4 Pathogens,Invasive or Problematic Species and Disease,2 - Fish,hatcheries,
 bioaccumulation,iucn_l2,9.1 Water-Borne & Other Effluent Pollution,Pollution,3 - Habitat,habitat,
 deleterious,iucn_l2,9.1 Water-Borne & Other Effluent Pollution,Pollution,3 - Habitat,habitat,
-disposal,iucn_l2,9.1 Water-Borne & Other Effluent Pollution,Pollution,3 - Habitat,habitat,
+disposal,iucn_l2,9.1 Water-Borne & Other Effluent Pollution,Pollution,3 - Habitat,habitat,\bdisposal\s+of\s+(a\s+|any\s+|all\s+|the\s+|an\s+)?(document|documents|record|records|property|real\s+property|federal\s+real\s+property|land|lands|crown\s+land|asset|assets|share|shares|interest|seized|forfeited|thing|things|timber|personal\s+property|estate|funds|money|goods|ship|ships|vessel|vessels|vehicle|vehicles|equipment|business)\b|\b(retention|sale|lease|transfer)\s+(or|and)\s+(the\s+)?disposal\b
 effluent,iucn_l2,9.1 Water-Borne & Other Effluent Pollution,Pollution,3 - Habitat,habitat,
 fertilizer,iucn_l2,9.1 Water-Borne & Other Effluent Pollution,Pollution,3 - Habitat,habitat,
 herbicide,iucn_l2,9.1 Water-Borne & Other Effluent Pollution,Pollution,3 - Habitat,habitat,
@@ -349,7 +349,7 @@ sewage,iucn_l2,9.1 Water-Borne & Other Effluent Pollution,Pollution,3 - Habitat,
 sewer,iucn_l2,9.1 Water-Borne & Other Effluent Pollution,Pollution,3 - Habitat,habitat,
 sewers,iucn_l2,9.1 Water-Borne & Other Effluent Pollution,Pollution,3 - Habitat,habitat,
 spill,iucn_l2,9.1 Water-Borne & Other Effluent Pollution,Pollution,3 - Habitat,habitat,
-substances,iucn_l2,9.1 Water-Borne & Other Effluent Pollution,Pollution,3 - Habitat,habitat,
+substances,iucn_l2,9.1 Water-Borne & Other Effluent Pollution,Pollution,3 - Habitat,habitat,\b(nuclear|controlled|radioactive|narcotic|psychotropic|food)\s+substances\b
 tailings,iucn_l2,9.1 Water-Borne & Other Effluent Pollution,Pollution,3 - Habitat,habitat,
 toxic,iucn_l2,9.1 Water-Borne & Other Effluent Pollution,Pollution,3 - Habitat,habitat,
 toxicant,iucn_l2,9.1 Water-Borne & Other Effluent Pollution,Pollution,3 - Habitat,habitat,
@@ -391,12 +391,12 @@ water agencies,governance,0.0 Governance Administration,Governance Administratio
 water agency,governance,0.0 Governance Administration,Governance Administration,4 - Governance,,
 administrative region,governance,0.0 Governance Administration,Governance Administration,4 - Governance,,
 qualified environmental professional,governance,0.0 Governance Administration,Governance Administration,4 - Governance,,
-chinook,salmon_scope,,,1 - Salmon,,
-chum,salmon_scope,,,1 - Salmon,,
-coho,salmon_scope,,,1 - Salmon,,
+chinook,salmon_scope,,,1 - Salmon,,\bchinook\s+(wind|creek|pass|lake|bay|point|park)\b
+chum,salmon_scope,,,1 - Salmon,,\bchum\s+creek\b
+coho,salmon_scope,,,1 - Salmon,,\bcoho\s+(creek|bay|point|lake|park)\b
 oncorhynchus,salmon_scope,,,1 - Salmon,,
-salmon,salmon_scope,,,1 - Salmon,,
+salmon,salmon_scope,,,1 - Salmon,,\bsalmon\s+(arm|cove|river|inlet|bay|point|lake|creek|valley|glacier|trout)\b|\blittle\s+salmon\b|\bhudson\s+bay\s+salmon\b|\batlantic\s+salmon\b
 salmonid,salmon_scope,,,1 - Salmon,,
-sockeye,salmon_scope,,,1 - Salmon,,
+sockeye,salmon_scope,,,1 - Salmon,,\bsockeye\s+(lake|creek|river)\b
 anadromous stock,salmon_scope,,,1 - Salmon,,
 anadromous stocks,salmon_scope,,,1 - Salmon,,

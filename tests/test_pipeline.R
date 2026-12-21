@@ -18,6 +18,7 @@ init_pipeline_root()
 source(here("R", "validate_keywords.R"))
 source(here("R", "parse_federal_xml.R"))
 source(here("R", "parse_bc_xml.R"))
+source(here("02_database_paragraphs.R"))
 source(here("03_database_labels.R"))
 source(here("05_actionable_clauses.R"))
 source(here("00a_screen_federal_statutes.R"))
@@ -28,6 +29,8 @@ test_that("Tidy keyword schema validates with zero errors", {
   expect_true(nrow(kw$taxonomy) >= 40)
   expect_true(nrow(kw$domain_keywords) >= 350)
   expect_true(nrow(kw$clause_intent_keywords) >= 140)
+  expect_true(nrow(kw$ecosystem_realm_keywords) >= 80)
+  expect_true("igt_component" %in% names(kw$clause_intent_keywords))
   expect_false(any(grepl(";", kw$domain_keywords$keyword, fixed = TRUE)))
   expect_false(any(grepl("[\r\n]", kw$domain_keywords$keyword)))
 })
@@ -109,6 +112,157 @@ test_that("Actionable clause negation guard excludes must not / shall not from m
   expect_true(is.na(extract_discretion_type("A fisheries officer shall not seize gear.", disc_dt)))
   expect_equal(extract_discretion_type("The Minister must issue a permit.", disc_dt), "mandatory")
   expect_equal(extract_discretion_type("The Minister may issue a permit.", disc_dt), "discretionary")
+})
+
+test_that("IGT alignment separates Deontic modality, Enforcement & Sanctions, and Condition", {
+  kw <- load_and_validate_keywords()
+  ct_kw <- kw$clause_intent_keywords[source_group == "clause_type"]
+  de_kw <- kw$clause_intent_keywords[source_group == "discretionary_language"]
+
+  texts <- c(
+    "The Minister must implement a plan unless the operator is exempt.",
+    "The Minister may not authorize the works.",
+    "Every person who contravenes section 35 is guilty of an offence and liable to a fine."
+  )
+  ids <- 1:3
+
+  m_ct <- match_keyword_table(texts, ids, ct_kw, "Clause Type", "category", "paragraph")
+  m_de <- match_keyword_table(texts, ids, de_kw, "Deontic", "subtype", "paragraph")
+
+  # Bare 'must' does not trigger Instruction on its own; 'implement'/'plan' do
+  expect_false("must" %in% m_ct$keyword)
+  expect_false("shall" %in% m_ct$keyword)
+  expect_true("Instruction" %in% m_ct[paragraph_id == 1]$label_value)
+  expect_true("mandatory" %in% m_de[paragraph_id == 1]$label_value)
+  expect_true(has_igt_condition(texts[1]))
+
+  # 'may not' triggers prohibitive only, NOT discretionary
+  expect_true("prohibitive" %in% m_de[paragraph_id == 2]$label_value)
+  expect_false("discretionary" %in% m_de[paragraph_id == 2]$label_value)
+  expect_true("Restrictions & Prohibitions" %in% m_ct[paragraph_id == 2]$label_value)
+
+  # 'contravenes' / 'offence' / 'fine' / 'guilty of' trigger Enforcement & Sanctions (Or_Else)
+  expect_true("Enforcement & Sanctions" %in% m_ct[paragraph_id == 3]$label_value)
+  expect_false("Restrictions & Prohibitions" %in% m_ct[paragraph_id == 3]$label_value)
+})
+
+test_that("Parent-child hierarchy and label inheritance preserve Legistics structure", {
+  pt <- data.table(
+    paragraph_id = 1:5,
+    legislation_id = rep(1L, 5),
+    Section = rep("35", 5),
+    Heading = rep("Fish habitat", 5),
+    Paragraph = c(
+      "Regarding chinook salmon in Canadian fisheries waters,",
+      "the Minister may authorize a work if",
+      "it avoids harm to spawning grounds, and",
+      "includes riparian restoration measures,",
+      "subject to monitoring."
+    ),
+    subsection_label = c(NA_character_, "(1)", "(1)", "(1)", "(1)"),
+    paragraph_label = c(NA_character_, NA_character_, "(a)", "(a)", "(a)"),
+    subparagraph_label = c(NA_character_, NA_character_, NA_character_, "(i)", "(i)"),
+    element_type = c("section_chapeau", "subsection", "paragraph", "subparagraph", "clause")
+  )
+
+  hier <- assign_parent_child_hierarchy(pt)
+  expect_equal(hier$parent_paragraph_id, c(NA_integer_, 1L, 2L, 3L, 4L))
+  expect_equal(hier$root_paragraph_id, rep(1L, 5))
+  expect_equal(hier$clause_depth, c(0L, 1L, 2L, 3L, 4L))
+
+  direct <- data.table(
+    paragraph_id = c(1L, 1L, 2L, 2L, 3L),
+    label_type = c("Salmon Scope", "Ecosystem Realm", "Clause Type", "Clause Type", "Clause Type"),
+    keyword = c("chinook", "canadian fisheries waters", "authorized", "definition", "exempt"),
+    label_value = c(NA_character_, "Marine", "Authorization", "Interpretation & Purpose", "Licensing & Exemptions"),
+    scope = c("1 - Salmon", NA_character_, NA_character_, NA_character_, NA_character_),
+    activity_l1 = NA_character_,
+    activity_l2 = NA_character_,
+    h_category = NA_character_,
+    match_source = "paragraph"
+  )
+
+  inh <- propagate_parent_labels(direct, hier)
+  # Clause 5 should inherit Salmon Scope, Marine, Authorization, and Licensing & Exemptions
+  expect_true(any(inh$paragraph_id == 5L & inh$label_type == "Salmon Scope" & inh$match_source == "parent_clause"))
+  expect_true(any(inh$paragraph_id == 5L & inh$label_type == "Ecosystem Realm" & inh$label_value == "Marine"))
+  expect_true(any(inh$paragraph_id == 5L & inh$label_type == "Clause Type" & inh$label_value == "Authorization"))
+  expect_true(any(inh$paragraph_id == 5L & inh$label_type == "Clause Type" & inh$label_value == "Licensing & Exemptions"))
+  # Interpretation & Purpose must NOT propagate
+  expect_false(any(inh$label_value == "Interpretation & Purpose", na.rm = TRUE))
+})
+
+test_that("Ambiguous domain exclusions block false positives while retaining true positives", {
+  kw <- load_and_validate_keywords()
+  dom_enriched <- merge(
+    kw$domain_keywords,
+    unique(kw$taxonomy[, .(activity_l2, management_domain, activity_l1)]),
+    by = c("activity_l2", "management_domain"),
+    all.x = TRUE
+  )
+  iucn_kw <- dom_enriched[keyword_list == "iucn_l2"]
+  gov_kw  <- dom_enriched[keyword_list == "governance"]
+  sal_kw  <- dom_enriched[keyword_list == "salmon_scope"]
+
+  fp_texts <- c(
+    "Registration of a pest control product under the Integrated Pest Management Act.",
+    "Near Salmon Arm and Sockeye Lake, Hudson Bay salmon trout occur.",
+    "The disposal of documents and nuclear substances, and property restored to the owner.",
+    "Inside Quarry Bay and Mussel Inlet, brown algae and a beaver dam were observed.",
+    "The officer must restore the permit on the navigation bridge."
+  )
+  m_fp_iucn <- match_keyword_table(fp_texts, 1:5, iucn_kw, "IUCN", "activity_l2", "paragraph")
+  m_fp_gov  <- match_keyword_table(fp_texts, 1:5, gov_kw, "Management Domain", "management_domain", "paragraph")
+  m_fp_sal  <- match_keyword_table(fp_texts, 1:5, sal_kw, "Salmon Scope", NULL, "paragraph")
+
+  expect_false("pest" %in% m_fp_iucn[paragraph_id == 1]$keyword)
+  expect_equal(nrow(m_fp_sal[paragraph_id == 2]), 0L)
+  expect_false("disposal" %in% m_fp_iucn[paragraph_id == 3]$keyword)
+  expect_false("substances" %in% m_fp_iucn[paragraph_id == 3]$keyword)
+  expect_false("restored" %in% m_fp_gov[paragraph_id == 3]$keyword)
+  expect_false("quarry" %in% m_fp_iucn[paragraph_id == 4]$keyword)
+  expect_false("mussel" %in% m_fp_iucn[paragraph_id == 4]$keyword)
+  expect_false("algae" %in% m_fp_iucn[paragraph_id == 4]$keyword)
+  expect_false("dam" %in% m_fp_iucn[paragraph_id == 4]$keyword)
+  expect_false("restore" %in% m_fp_gov[paragraph_id == 5]$keyword)
+  expect_false("bridge" %in% m_fp_iucn[paragraph_id == 5]$keyword)
+
+  tp_texts <- c(
+    "Controlling an invasive pest and zebra mussel in freshwater.",
+    "Protection of chinook salmon and waste disposal of toxic substances.",
+    "Operation of a stone quarry, hydroelectric dam, and habitat restoration to restore fish habitat."
+  )
+  m_tp_iucn <- match_keyword_table(tp_texts, 1:3, iucn_kw, "IUCN", "activity_l2", "paragraph")
+  m_tp_gov  <- match_keyword_table(tp_texts, 1:3, gov_kw, "Management Domain", "management_domain", "paragraph")
+  m_tp_sal  <- match_keyword_table(tp_texts, 1:3, sal_kw, "Salmon Scope", NULL, "paragraph")
+
+  expect_true("pest" %in% m_tp_iucn[paragraph_id == 1]$keyword)
+  expect_true("mussel" %in% m_tp_iucn[paragraph_id == 1]$keyword)
+  expect_true("chinook" %in% m_tp_sal[paragraph_id == 2]$keyword)
+  expect_true("disposal" %in% m_tp_iucn[paragraph_id == 2]$keyword)
+  expect_true("substances" %in% m_tp_iucn[paragraph_id == 2]$keyword)
+  expect_true("quarry" %in% m_tp_iucn[paragraph_id == 3]$keyword)
+  expect_true("dam" %in% m_tp_iucn[paragraph_id == 3]$keyword)
+  expect_true("restore" %in% m_tp_gov[paragraph_id == 3]$keyword)
+})
+
+test_that("Ecosystem realm and spatial scale matching handles exclusions cleanly", {
+  kw <- load_and_validate_keywords()
+  eco_kw <- kw$ecosystem_realm_keywords
+
+  texts <- c(
+    "Protecting spawning grounds in a coldwater stream and riparian floodplain.",
+    "Estuarine eelgrass in the estuary and offshore marine exclusive economic zone.",
+    "The revenue stream from the City of Delta air inlet valve."
+  )
+  m_eco <- match_keyword_table(texts, 1:3, eco_kw, "Ecosystem Realm", "ecosystem_realm", "paragraph")
+  m_scl <- match_keyword_table(texts, 1:3, eco_kw, "Spatial Scale", "spatial_scale", "paragraph")
+
+  expect_true(all(c("Freshwater", "Riparian & Watershed") %in% m_eco[paragraph_id == 1]$label_value))
+  expect_true(all(c("Estuarine & Coastal", "Marine") %in% m_eco[paragraph_id == 2]$label_value))
+  expect_true("National / EEZ / Transboundary" %in% m_scl[paragraph_id == 2]$label_value)
+  # False positives blocked on #3
+  expect_equal(nrow(m_eco[paragraph_id == 3]), 0L)
 })
 
 test_that("BC CiviX XML parser extracts single-doc, regulation, and multi-part statutes", {

@@ -8,13 +8,15 @@
 
 library(data.table)
 library(stringr)
+library(stringi)
 library(here)
 
 #' Load and validate tidy LAPSE keyword and taxonomy tables
 #'
 #' @param keywords_dir Directory containing taxonomy.csv, domain_keywords.csv,
-#'   and clause_intent_keywords.csv.
-#' @return Named list with data.tables: taxonomy, domain_keywords, clause_intent_keywords.
+#'   clause_intent_keywords.csv, and ecosystem_realm_keywords.csv.
+#' @return Named list with data.tables: taxonomy, domain_keywords,
+#'   clause_intent_keywords, ecosystem_realm_keywords.
 load_and_validate_keywords <- function(keywords_dir = NULL) {
   if (is.null(keywords_dir)) {
     if (exists("init_pipeline_root", mode = "function")) init_pipeline_root()
@@ -23,20 +25,23 @@ load_and_validate_keywords <- function(keywords_dir = NULL) {
   tax_path <- file.path(keywords_dir, "taxonomy.csv")
   dom_path <- file.path(keywords_dir, "domain_keywords.csv")
   int_path <- file.path(keywords_dir, "clause_intent_keywords.csv")
+  eco_path <- file.path(keywords_dir, "ecosystem_realm_keywords.csv")
 
-  for (p in c(tax_path, dom_path, int_path)) {
+  for (p in c(tax_path, dom_path, int_path, eco_path)) {
     if (!file.exists(p)) stop("Missing keyword schema file: ", p)
   }
 
   taxonomy <- fread(tax_path, colClasses = "character", na.strings = character(0), encoding = "UTF-8")
   domain_kw <- fread(dom_path, colClasses = "character", na.strings = character(0), encoding = "UTF-8")
   intent_kw <- fread(int_path, colClasses = "character", na.strings = character(0), encoding = "UTF-8")
+  eco_kw <- fread(eco_path, colClasses = "character", na.strings = character(0), encoding = "UTF-8")
 
   # Check required columns
   stopifnot(
     all(c("activity_l1", "activity_l2", "management_domain", "threat_category", "scope", "h_category") %in% names(taxonomy)),
     all(c("keyword", "keyword_list", "activity_l2", "management_domain", "scope", "h_category", "exclude_pattern") %in% names(domain_kw)),
-    all(c("keyword", "source_group", "category", "subtype", "exclude_pattern") %in% names(intent_kw))
+    all(c("keyword", "source_group", "category", "subtype", "igt_component", "exclude_pattern") %in% names(intent_kw)),
+    all(c("keyword", "ecosystem_realm", "spatial_scale", "exclude_pattern") %in% names(eco_kw))
   )
 
   # Helper: verify no leading/trailing whitespace or embedded newlines in any text column
@@ -57,9 +62,14 @@ load_and_validate_keywords <- function(keywords_dir = NULL) {
   check_whitespace(taxonomy, "taxonomy.csv")
   check_whitespace(domain_kw, "domain_keywords.csv")
   check_whitespace(intent_kw, "clause_intent_keywords.csv")
+  check_whitespace(eco_kw, "ecosystem_realm_keywords.csv")
 
   # Keyword hygiene checks
-  for (pair in list(list(dt = domain_kw, name = "domain_keywords.csv"), list(dt = intent_kw, name = "clause_intent_keywords.csv"))) {
+  for (pair in list(
+    list(dt = domain_kw, name = "domain_keywords.csv"),
+    list(dt = intent_kw, name = "clause_intent_keywords.csv"),
+    list(dt = eco_kw, name = "ecosystem_realm_keywords.csv")
+  )) {
     kws <- pair$dt$keyword
     if (any(is.na(kws) | kws == "")) {
       stop(sprintf("[%s] Empty or NA keyword found.", pair$name))
@@ -69,6 +79,16 @@ load_and_validate_keywords <- function(keywords_dir = NULL) {
     }
     if (any(kws != tolower(kws))) {
       stop(sprintf("[%s] Non-lowercase keyword found (must be lowercase).", pair$name))
+    }
+    eps <- unique(pair$dt$exclude_pattern[nzchar(pair$dt$exclude_pattern)])
+    for (ep in eps) {
+      ok_rx <- tryCatch({
+        stri_detect_regex("", paste0("(?i)", ep))
+        TRUE
+      }, error = function(e) FALSE)
+      if (!ok_rx) {
+        stop(sprintf("[%s] Invalid regex in exclude_pattern: %s", pair$name, ep))
+      }
     }
   }
 
@@ -81,6 +101,30 @@ load_and_validate_keywords <- function(keywords_dir = NULL) {
   dup_int <- intent_kw[, .N, by = .(keyword, source_group, category, subtype)][N > 1]
   if (nrow(dup_int) > 0) {
     stop(sprintf("[clause_intent_keywords.csv] Duplicate keyword rows detected: %s", paste(dup_int$keyword, collapse = ", ")))
+  }
+
+  dup_eco <- eco_kw[, .N, by = .(keyword, ecosystem_realm)][N > 1]
+  if (nrow(dup_eco) > 0) {
+    stop(sprintf("[ecosystem_realm_keywords.csv] Duplicate keyword rows detected: %s", paste(dup_eco$keyword, collapse = ", ")))
+  }
+
+  # IGT component & Ecosystem Realm enum validation
+  valid_igt <- c("Attribute", "Deontic", "Aim", "Condition", "Or_Else", "Constitutive")
+  bad_igt <- setdiff(unique(intent_kw$igt_component), valid_igt)
+  if (length(bad_igt) > 0) {
+    stop(sprintf("[clause_intent_keywords.csv] Invalid igt_component values: %s", paste(bad_igt, collapse = ", ")))
+  }
+
+  valid_realms <- c("Freshwater", "Estuarine & Coastal", "Marine", "Riparian & Watershed")
+  bad_realms <- setdiff(unique(eco_kw$ecosystem_realm), valid_realms)
+  if (length(bad_realms) > 0) {
+    stop(sprintf("[ecosystem_realm_keywords.csv] Invalid ecosystem_realm values: %s", paste(bad_realms, collapse = ", ")))
+  }
+
+  valid_scales <- c("Site / Reach", "Watershed / Catchment", "Coastal / Marine Regional", "National / EEZ / Transboundary")
+  bad_scales <- setdiff(unique(eco_kw$spatial_scale), valid_scales)
+  if (length(bad_scales) > 0) {
+    stop(sprintf("[ecosystem_realm_keywords.csv] Invalid spatial_scale values: %s", paste(bad_scales, collapse = ", ")))
   }
 
   # Taxonomy referential integrity
@@ -113,7 +157,8 @@ load_and_validate_keywords <- function(keywords_dir = NULL) {
   list(
     taxonomy = taxonomy,
     domain_keywords = domain_kw,
-    clause_intent_keywords = intent_kw
+    clause_intent_keywords = intent_kw,
+    ecosystem_realm_keywords = eco_kw
   )
 }
 
@@ -169,7 +214,7 @@ if (sys.nframe() == 0) {
   kw <- load_and_validate_keywords()
   sync_legacy_keyword_csvs(kw)
   cat(sprintf(
-    "Validated tidy keyword schema: %d taxonomy rows, %d domain keywords, %d clause/intent keywords.\n",
-    nrow(kw$taxonomy), nrow(kw$domain_keywords), nrow(kw$clause_intent_keywords)
+    "Validated tidy keyword schema: %d taxonomy rows, %d domain keywords, %d clause/intent keywords, %d ecosystem realm keywords.\n",
+    nrow(kw$taxonomy), nrow(kw$domain_keywords), nrow(kw$clause_intent_keywords), nrow(kw$ecosystem_realm_keywords)
   ))
 }

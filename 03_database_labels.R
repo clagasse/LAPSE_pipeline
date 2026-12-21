@@ -31,12 +31,25 @@ escape_regex <- function(x) {
 #' Vectorized word-boundary matching with optional exclusion pattern
 match_keyword_table <- function(text_vec, ids, kw_dt, label_type_val, value_col,
                                 match_source_val) {
-  if (nrow(kw_dt) == 0 || length(text_vec) == 0) return(data.table())
+  empty_matches <- function() {
+    data.table(
+      paragraph_id = integer(),
+      label_type = character(),
+      keyword = character(),
+      label_value = character(),
+      scope = character(),
+      activity_l1 = character(),
+      activity_l2 = character(),
+      h_category = character(),
+      match_source = character()
+    )
+  }
+  if (nrow(kw_dt) == 0 || length(text_vec) == 0) return(empty_matches())
 
   # Normalize punctuation to spaces so multi-word phrases and hyphenated terms match cleanly
   clean_vec <- str_squish(tolower(stri_replace_all_regex(fifelse(is.na(text_vec), "", text_vec), "[[:punct:]]+", " ")))
   non_empty <- which(nzchar(clean_vec))
-  if (length(non_empty) == 0) return(data.table())
+  if (length(non_empty) == 0) return(empty_matches())
 
   clean_sub <- clean_vec[non_empty]
   ids_sub <- ids[non_empty]
@@ -71,8 +84,79 @@ match_keyword_table <- function(text_vec, ids, kw_dt, label_type_val, value_col,
   }
 
   out <- rbindlist(Filter(Negate(is.null), hits), fill = TRUE)
-  if (nrow(out) == 0) return(data.table())
+  if (nrow(out) == 0) return(empty_matches())
   out
+}
+
+#' Propagate substantive ancestor labels to child clauses
+#'
+#' Inherits Management Domain, IUCN, Salmon Scope, Deontic, Ecosystem Realm,
+#' Spatial Scale, and substantive Clause Type labels from parent/ancestor
+#' clauses down to nested paragraphs, subparagraphs, and clauses with
+#' match_source = "parent_clause".
+#'
+#' @param direct_labels data.table of direct paragraph/heading matches.
+#' @param paragraph_table data.table containing paragraph_id,
+#'   parent_paragraph_id, and element_type.
+#' @return data.table of inherited label rows (empty if none apply).
+propagate_parent_labels <- function(direct_labels, paragraph_table) {
+  if (nrow(direct_labels) == 0L || !"parent_paragraph_id" %in% names(paragraph_table)) {
+    return(direct_labels[0])
+  }
+
+  pt <- as.data.table(paragraph_table)
+  valid_parents <- pt[element_type != "schedule_item", paragraph_id]
+  parent_map <- pt[!is.na(parent_paragraph_id) & parent_paragraph_id %in% valid_parents,
+                   .(paragraph_id, parent_paragraph_id)]
+  if (nrow(parent_map) == 0L) return(direct_labels[0])
+
+  # Build transitive child -> ancestor pairs (bounded at 10 hops)
+  edges_list <- vector("list", 10L)
+  cur_edges <- parent_map[, .(child_id = paragraph_id, ancestor_id = parent_paragraph_id)]
+  edges_list[[1L]] <- cur_edges
+  for (hop in 2L:10L) {
+    next_edges <- merge(
+      cur_edges,
+      parent_map,
+      by.x = "ancestor_id",
+      by.y = "paragraph_id",
+      allow.cartesian = FALSE
+    )[!is.na(parent_paragraph_id) & parent_paragraph_id != child_id,
+      .(child_id, ancestor_id = parent_paragraph_id)]
+    if (nrow(next_edges) == 0L) break
+    edges_list[[hop]] <- next_edges
+    cur_edges <- next_edges
+  }
+  ancestor_pairs <- unique(rbindlist(Filter(Negate(is.null), edges_list)))
+  if (nrow(ancestor_pairs) == 0L) return(direct_labels[0])
+
+  substantive_ct <- c(
+    "Authorization", "Designation", "Instruction",
+    "Licensing & Exemptions", "Restrictions & Prohibitions", "Enforcement & Sanctions"
+  )
+  inheritable <- direct_labels[
+    match_source %in% c("paragraph", "heading") & (
+      label_type %in% c(
+        "Salmon Scope", "IUCN", "Management Domain",
+        "Ecosystem Realm", "Spatial Scale", "Deontic"
+      ) | (label_type == "Clause Type" & label_value %in% substantive_ct)
+    )
+  ]
+  if (nrow(inheritable) == 0L) return(direct_labels[0])
+
+  inherited <- merge(
+    ancestor_pairs,
+    inheritable,
+    by.x = "ancestor_id",
+    by.y = "paragraph_id",
+    allow.cartesian = TRUE
+  )
+  if (nrow(inherited) == 0L) return(direct_labels[0])
+
+  inherited[, paragraph_id := child_id]
+  inherited[, `:=`(ancestor_id = NULL, child_id = NULL, match_source = "parent_clause")]
+  setcolorder(inherited, names(direct_labels))
+  inherited
 }
 
 run_database_labels <- function() {
@@ -96,28 +180,57 @@ run_database_labels <- function() {
     all.x = TRUE
   )
 
-  iucn_kw <- dom_enriched[keyword_list == "iucn_l2"]
-  gov_kw <- dom_enriched[keyword_list == "governance"]
-  salmon_kw <- dom_enriched[keyword_list == "salmon_scope"]
-  clause_kw <- kw$clause_intent_keywords[source_group == "clause_type"]
+  iucn_kw    <- dom_enriched[keyword_list == "iucn_l2"]
+  gov_kw     <- dom_enriched[keyword_list == "governance"]
+  salmon_kw  <- dom_enriched[keyword_list == "salmon_scope"]
+  clause_kw  <- kw$clause_intent_keywords[source_group == "clause_type"]
+  deontic_kw <- kw$clause_intent_keywords[source_group == "discretionary_language"]
+  realm_kw   <- kw$ecosystem_realm_keywords
 
   # Match Paragraph text and Heading text independently across all axes
   p_matches <- rbindlist(list(
     match_keyword_table(paragraph_table$Paragraph, paragraph_table$paragraph_id, iucn_kw, "IUCN", "activity_l2", "paragraph"),
     match_keyword_table(paragraph_table$Paragraph, paragraph_table$paragraph_id, gov_kw, "Management Domain", "management_domain", "paragraph"),
     match_keyword_table(paragraph_table$Paragraph, paragraph_table$paragraph_id, salmon_kw, "Salmon Scope", NULL, "paragraph"),
-    match_keyword_table(paragraph_table$Paragraph, paragraph_table$paragraph_id, clause_kw, "Clause Type", "category", "paragraph")
+    match_keyword_table(paragraph_table$Paragraph, paragraph_table$paragraph_id, clause_kw, "Clause Type", "category", "paragraph"),
+    match_keyword_table(paragraph_table$Paragraph, paragraph_table$paragraph_id, deontic_kw, "Deontic", "subtype", "paragraph"),
+    match_keyword_table(paragraph_table$Paragraph, paragraph_table$paragraph_id, realm_kw, "Ecosystem Realm", "ecosystem_realm", "paragraph")
   ), fill = TRUE)
 
-  # Match Heading text only for unique headings (or per row)
   h_matches <- rbindlist(list(
     match_keyword_table(paragraph_table$Heading, paragraph_table$paragraph_id, iucn_kw, "IUCN", "activity_l2", "heading"),
     match_keyword_table(paragraph_table$Heading, paragraph_table$paragraph_id, gov_kw, "Management Domain", "management_domain", "heading"),
     match_keyword_table(paragraph_table$Heading, paragraph_table$paragraph_id, salmon_kw, "Salmon Scope", NULL, "heading"),
-    match_keyword_table(paragraph_table$Heading, paragraph_table$paragraph_id, clause_kw, "Clause Type", "category", "heading")
+    match_keyword_table(paragraph_table$Heading, paragraph_table$paragraph_id, clause_kw, "Clause Type", "category", "heading"),
+    match_keyword_table(paragraph_table$Heading, paragraph_table$paragraph_id, realm_kw, "Ecosystem Realm", "ecosystem_realm", "heading")
   ), fill = TRUE)
 
   all_matches <- rbindlist(list(p_matches, h_matches), fill = TRUE)
+
+  # Derive Spatial Scale rows from Ecosystem Realm keyword matches
+  eco_rows <- all_matches[label_type == "Ecosystem Realm" & !is.na(label_value)]
+  if (nrow(eco_rows) > 0L) {
+    eco_scale_map <- unique(realm_kw[, .(keyword, ecosystem_realm, spatial_scale)])
+    eco_with_scale <- merge(
+      eco_rows,
+      eco_scale_map,
+      by.x = c("keyword", "label_value"),
+      by.y = c("keyword", "ecosystem_realm"),
+      all.x = TRUE
+    )
+    scale_rows <- eco_with_scale[!is.na(spatial_scale), .(
+      paragraph_id,
+      label_type = "Spatial Scale",
+      keyword,
+      label_value = spatial_scale,
+      scope,
+      activity_l1,
+      activity_l2,
+      h_category,
+      match_source
+    )]
+    all_matches <- rbindlist(list(all_matches, scale_rows), fill = TRUE)
+  }
 
   # Map IUCN matches -> Management Domain rows via taxonomy
   iucn_rows <- all_matches[label_type == "IUCN" & !is.na(label_value)]
@@ -146,13 +259,22 @@ run_database_labels <- function() {
     all_matches <- rbindlist(list(all_matches, md_from_iucn), fill = TRUE)
   }
 
-  # Normalize empty strings to NA
+  # Normalize empty strings to NA before parent-child inheritance
   for (col in c("label_value", "scope", "activity_l1", "activity_l2", "h_category")) {
     all_matches[get(col) == "", (col) := NA_character_]
   }
 
-  # Deduplicate preferring paragraph match over heading match when identical
-  all_matches[, src_rank := fifelse(match_source == "paragraph", 1L, 2L)]
+  # Propagate substantive ancestor labels to nested child clauses
+  inherited_matches <- propagate_parent_labels(all_matches, paragraph_table)
+  if (nrow(inherited_matches) > 0L) {
+    all_matches <- rbindlist(list(all_matches, inherited_matches), fill = TRUE)
+  }
+
+  # Deduplicate preferring paragraph > heading > parent_clause
+  all_matches[, src_rank := fifelse(
+    match_source == "paragraph", 1L,
+    fifelse(match_source == "heading", 2L, 3L)
+  )]
   setorder(all_matches, paragraph_id, label_type, keyword, label_value, src_rank)
   paragraph_label_table <- unique(all_matches, by = c("paragraph_id", "label_type", "keyword", "label_value"))
   paragraph_label_table[, src_rank := NULL]
@@ -167,6 +289,7 @@ run_database_labels <- function() {
   dbWriteTable(conn, "taxonomy", kw$taxonomy, overwrite = TRUE)
   dbWriteTable(conn, "domain_keywords", kw$domain_keywords, overwrite = TRUE)
   dbWriteTable(conn, "clause_intent_keywords", kw$clause_intent_keywords, overwrite = TRUE)
+  dbWriteTable(conn, "ecosystem_realm_keywords", kw$ecosystem_realm_keywords, overwrite = TRUE)
 
   dbWriteTable(conn, "clause_type_keywords", fread(here("data", "clause_type_keywords.csv"), colClasses = "character"), overwrite = TRUE)
   dbWriteTable(conn, "iucn_l2_keywords", fread(here("data", "iucn_l2_keywords.csv"), colClasses = "character"), overwrite = TRUE)
@@ -181,6 +304,7 @@ run_database_labels <- function() {
   cat(sprintf("Saved %d labels across %d unique paragraphs.\n",
               nrow(paragraph_label_table), uniqueN(paragraph_label_table$paragraph_id)))
   print(paragraph_label_table[, .N, by = label_type][order(-N)])
+  print(paragraph_label_table[, .N, by = match_source][order(-N)])
 
   invisible(paragraph_label_table)
 }

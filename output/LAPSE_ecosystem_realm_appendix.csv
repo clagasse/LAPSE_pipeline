@@ -1,0 +1,12 @@
+"ecosystem_realm","spatial_scale","keywords","exclude_patterns"
+"Estuarine & Coastal","Coastal / Marine Regional","coastal; coastal waters; coastline; inshore; inshore fisheries; nearshore",
+"Estuarine & Coastal","Site / Reach","breakwater; eelgrass; foreshore; harbour; intertidal; littoral; marina; pier; salt marsh; seagrass; shoreline; shorelines; tidal flat; tidal flats; tidal portion; tidal stream; wharf",
+"Estuarine & Coastal","Watershed / Catchment","brackish; delta; estuaries; estuarine; estuary","\b(city|municipality|corporation)\s+of\s+delta\b"
+"Freshwater","National / EEZ / Transboundary","boundary waters; inland water; inland waters; transboundary waters",
+"Freshwater","Site / Reach","bog; brook; environmental flow needs; fen; fish ladder; fish passage; fish stream; fishway; marsh; pond; ponds; spawning bed; spawning beds; spawning ground; spawning grounds; stream channel; swamp; temperature sensitive stream; wetland; wetlands","\bsalt\s+marsh\b"
+"Freshwater","Watershed / Catchment","aquifer; aquifers; creek; creeks; fresh water; freshwater; groundwater; headwater; headwaters; lake; lakes; non tidal; nontidal; river; rivers; stream; streams; tributaries; tributary; watercourse; watercourses","\b(revenue|income|funding|waste|data|work)\s+stream\b|\bstream\s+of\s+(revenue|income|commerce|payments)\b | \b(revenue|income|funding|waste|data|work)\s+streams\b"
+"Marine","Coastal / Marine Regional","continental shelf; fishing zone; fjord; inlet; marine conservation area; marine protected area; pacific ocean; salt water; saltwater; strait; tidal water; tidal waters","\b(air|pipe|valve|water|drain|intake)\s+inlet\b"
+"Marine","National / EEZ / Transboundary","ballast water; canadian fisheries waters; exclusive economic zone; marine; ocean; oceans; offshore; pelagic; sea; seabed; seas; shipping lane; subsea; territorial sea",
+"Marine","Site / Reach","kelp; marine sensitive feature; sponge reef",
+"Riparian & Watershed","Site / Reach","buffer zone; lakeshore; lakeshore management zone; riparian; riparian area; riparian management area; riparian reserve; river bank; riverbank; stream bank; streambank; streamside; streamside trees",
+"Riparian & Watershed","Watershed / Catchment","catchment; community watershed; drainage area; drainage basin; fisheries sensitive watershed; flood plain; floodplain; forest landscape; upland; watershed; watersheds",
